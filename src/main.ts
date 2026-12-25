@@ -4625,8 +4625,17 @@ function buildSidebarQuotaSummary(
       const hasUsableExtra =
         Boolean(d.extraLabel || d.extraValue || d.extraUsedPercent !== null) &&
         !quotaState.extraDepleted;
-      const baseText = t("已用 {0}%", usedPct);
-      const wideText = hasUsableExtra ? `${baseText} · ${t("+额外")}` : baseText;
+      // FORK: show free-plan and extra quota amounts separately.
+      const planName = d.planLabel && !/基础额度/.test(d.planLabel) ? tBackend(d.planLabel) : t("免费");
+      const baseText = `${planName}${t("已用 {0}%", usedPct)}`;
+      const extraText = hasUsableExtra
+        ? typeof d.extraUsedPercent === "number"
+          ? t("额外已用 {0}%", Math.max(0, Math.min(100, d.extraUsedPercent)))
+          : d.extraValue
+            ? `${t("额外")} ${tBackend(splitQuotaValue(d.extraValue).main || d.extraValue)}`
+            : t("+额外")
+        : "";
+      const wideText = extraText ? `${baseText} · ${extraText}` : baseText;
       return {
         tone,
         barPct: usedPct,
@@ -10125,6 +10134,13 @@ function compareAccountAvailability(
 function formatShortResetText(raw: string | null): string {
   const clean = (raw ?? "").trim();
   if (!clean) return "";
+  // FORK: translate English reset subtitles, e.g.
+  // "Weekly limit resets on Dec 27" -> "12月27日重置".
+  const en = clean.match(/resets?\s+on\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})/i);
+  if (en) {
+    const months: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    return `${months[en[1].toLowerCase()]}月${en[2]}日重置`;
+  }
   const m = clean.match(/^(?:每周限额将在|周限额重置时间[:：]?|将在)\s*(.+?)\s*$/);
   if (m && m[1]) {
     const inner = m[1].trim();
