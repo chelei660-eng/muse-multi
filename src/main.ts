@@ -4523,6 +4523,7 @@ interface SidebarQuotaSummary {
   narrowText: string;
   resetText: string;
   title: string;
+  extraRow?: { barPct: number | null; text: string; resetText: string } | null;
 }
 
 function formatCompactSidebarReset(raw: string | null): string {
@@ -4595,7 +4596,7 @@ function buildSidebarQuotaSummary(
         wideText,
         narrowText,
         resetText,
-        title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
+        title: [acc.quotaText ? tBackend(acc.quotaText) : baseText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
       };
     }
 
@@ -4635,13 +4636,22 @@ function buildSidebarQuotaSummary(
             ? `${t("额外")} ${tBackend(splitQuotaValue(d.extraValue).main || d.extraValue)}`
             : t("+额外")
         : "";
-      const wideText = extraText ? `${baseText} · ${extraText}` : baseText;
       return {
         tone,
         barPct: usedPct,
-        wideText,
+        wideText: baseText,
         narrowText: `${usedPct}%`,
         resetText,
+        extraRow: extraText
+          ? {
+              barPct:
+                typeof d.extraUsedPercent === "number"
+                  ? Math.max(0, Math.min(100, d.extraUsedPercent))
+                  : null,
+              text: extraText,
+              resetText: formatCompactSidebarReset(d.extraSubtext ?? null),
+            }
+          : null,
         title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
       };
     }
@@ -4688,13 +4698,21 @@ function renderSidebarQuotaStrip(acc: AccountRecord, summary: SidebarQuotaSummar
   const resetHtml = summary.resetText
     ? `<span class="wx-quota-reset">${escapeHtml(summary.resetText)}</span>`
     : "";
+  const extraRowHtml = summary.extraRow
+    ? `
+    <div class="wx-quota-strip wx-quota-strip-extra ${summary.tone}">
+      ${summary.extraRow.barPct !== null ? `<span class="wx-quota-bar ${summary.tone}"><i style="width:${summary.extraRow.barPct}%"></i></span>` : ""}
+      <span class="wx-quota-text wx-quota-text-wide">${escapeHtml(summary.extraRow.text)}</span>
+      ${summary.extraRow.resetText ? `<span class="wx-quota-reset">${escapeHtml(summary.extraRow.resetText)}</span>` : ""}
+    </div>`
+    : "";
   return `
     <div class="wx-quota-strip ${summary.tone}" data-quota-hover-provider="${escapeHtml(acc.providerId)}" data-quota-hover-uuid="${escapeHtml(acc.uuid)}">
       ${barHtml}
       <span class="wx-quota-text wx-quota-text-wide">${escapeHtml(summary.wideText)}</span>
       <span class="wx-quota-text wx-quota-text-narrow">${escapeHtml(summary.narrowText)}</span>
       ${resetHtml}
-    </div>
+    </div>${extraRowHtml}
   `;
 }
 
