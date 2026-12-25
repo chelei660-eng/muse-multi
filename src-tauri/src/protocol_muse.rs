@@ -573,24 +573,33 @@ fn parse_muse_subscription_response(body: &str) -> Option<(Option<String>, Optio
 }
 
 fn extract_muse_sub_action_id_from_script(js: &str) -> Option<String> {
-  let needle = "fetchSubscriptionAction";
-  let pos = js.find(needle)?;
-  let window_start = pos.saturating_sub(220);
-  let slice = &js[window_start..pos];
-  let ref_idx = slice.rfind("createServerReference").unwrap_or(0);
-  for part in slice[ref_idx..].split('"').rev() {
-    if (32..=64).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_hexdigit()) {
-      return Some(part.to_string());
+  // FORK: upstream only checked the first occurrence with a 220-char
+  // window; current muse.ai bundles need a wider, repeated search.
+  for needle in ["fetchSubscriptionAction", "SubscriptionAction"] {
+    let mut from = 0usize;
+    while let Some(rel) = js[from..].find(needle) {
+      let pos = from + rel;
+      let window_start = pos.saturating_sub(800);
+      let window_end = (pos + needle.len() + 200).min(js.len());
+      let slice = &js[window_start..window_end];
+      if let Some(ref_idx) = slice.rfind("createServerReference") {
+        for part in slice[ref_idx..].split(['"', '\'']) {
+          if (32..=64).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Some(part.to_string());
+          }
+        }
+      }
+      from = pos + needle.len();
     }
   }
   None
 }
 
-async fn discover_muse_sub_action_id(
+async fn fetch_muse_home_html(
   client: &reqwest::Client,
   cookie_header: &str,
 ) -> Option<String> {
-  let html = client
+  client
     .get(format!("{MUSE_ORIGIN}/"))
     .headers(muse_headers(cookie_header))
     .send()
@@ -598,16 +607,26 @@ async fn discover_muse_sub_action_id(
     .ok()?
     .text()
     .await
-    .ok()?;
+    .ok()
+}
+
+async fn discover_muse_sub_action_id(
+  client: &reqwest::Client,
+  cookie_header: &str,
+  html: &str,
+) -> Option<String> {
+  if let Some(id) = extract_muse_sub_action_id_from_script(html) {
+    return Some(id);
+  }
   let mut script_paths = Vec::new();
-  let mut rest = html.as_str();
+  let mut rest = html;
   while let Some(idx) = rest.find("/_next/static/") {
     let sub = &rest[idx..];
-    if let Some(end) = sub.find(['"', '\'']) {
+    if let Some(end) = sub.find(['"', '\\', '<', ' ']) {
       let path = &sub[..end];
       if path.ends_with(".js") && !script_paths.contains(&path.to_string()) {
         script_paths.push(path.to_string());
-        if script_paths.len() >= 12 {
+        if script_paths.len() >= 80 {
           break;
         }
       }
@@ -616,6 +635,8 @@ async fn discover_muse_sub_action_id(
       break;
     }
   }
+  // FORK: scan every chunk the homepage references (upstream stopped
+  // at 12, which misses the subscription chunk on current bundles).
   for path in script_paths {
     if let Ok(resp) = client
       .get(format!("{MUSE_ORIGIN}{path}"))
@@ -691,17 +712,25 @@ pub async fn fetch_account_status(
 
   let mut parsed = post_muse_sub_action(&client, cookie_header, &action_id).await;
   if parsed.is_err() {
-    match discover_muse_sub_action_id(&client, cookie_header).await {
+    // FORK: the logged-in homepage flight payload may already carry
+    // subscription usage; use it before hunting for a new action id.
+    if let Some(html) = fetch_muse_home_html(&client, cookie_header).await {
+      if let Some(found) = parse_muse_subscription_response(&html) {
+        parsed = Ok(found);
+      } else {
+        match discover_muse_sub_action_id(&client, cookie_header, &html).await {
       Some(fresh_id) if fresh_id != action_id => {
         if let Ok(mut g) = MUSE_SUB_ACTION_ID.get_or_init(|| Mutex::new(None)).lock() {
           *g = Some(fresh_id.clone());
         }
         parsed = post_muse_sub_action(&client, cookie_header, &fresh_id).await;
       }
-      Some(_) => {}
-      None => {
-        if let Err(e) = &mut parsed {
-          *e = format!("{e}+nodiscover");
+          Some(_) => {}
+          None => {
+            if let Err(e) = &mut parsed {
+              *e = format!("{e}+nodiscover");
+            }
+          }
         }
       }
     }
