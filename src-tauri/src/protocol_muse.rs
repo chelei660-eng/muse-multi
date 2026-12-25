@@ -8500,6 +8500,102 @@ pub async fn send_side_chat_prompt(
     .await
 }
 
+
+// FORK: fetch web side-chat list + history for archive sync.
+pub struct WebSideChat {
+  pub session_id: String,
+  pub title: String,
+  pub updated_at_ms: u64,
+  pub messages: Vec<(String, String, u64)>,
+}
+
+pub async fn fetch_web_side_chats(
+  proxy_url: Option<&url::Url>,
+  cookie_header: &str,
+) -> Result<Vec<WebSideChat>, String> {
+  if cookie_header.trim().is_empty() {
+    return Err("缺少 Muse 登录 Cookie".to_string());
+  }
+  let client = build_protocol_http_client(proxy_url, 30)?;
+  let mut conn = match connect_muse_noise(&client, proxy_url, cookie_header).await {
+    ProtocolOutcome::Ok(c) => c,
+    ProtocolOutcome::NeedsAuth(m) => return Err(m),
+    ProtocolOutcome::FallbackWebView(m) => return Err(m),
+    ProtocolOutcome::NeedsApproval { .. } => return Err("需要授权确认".to_string()),
+  };
+  let (st, list_val) = conn
+    .unary_json(SERVICE_DAEMON, "GET", "/api/session/list", &[], Duration::from_secs(15))
+    .await?;
+  if !(200..300).contains(&st) {
+    return Err(format!("读取旁聊列表失败 (HTTP {st})"));
+  }
+  let root = unwrap_muse_api_result(&list_val)?;
+  let rows = root
+    .get("sessions")
+    .or_else(|| root.get("data").and_then(|d| d.get("sessions")))
+    .and_then(|v| v.as_array())
+    .or_else(|| root.as_array())
+    .cloned()
+    .unwrap_or_default();
+  let mut out = Vec::new();
+  for row in rows.iter().take(60) {
+    if row.get("archived").and_then(|v| v.as_bool()) == Some(true)
+      || row.get("deleted").and_then(|v| v.as_bool()) == Some(true)
+      || row.get("is_main").and_then(|v| v.as_bool()) == Some(true)
+    {
+      continue;
+    }
+    let kind = row.get("kind").or_else(|| row.get("type")).and_then(|v| v.as_str()).unwrap_or("");
+    if kind.to_ascii_lowercase().contains("main") {
+      continue;
+    }
+    let title = row.get("title").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    if title.is_empty() {
+      continue;
+    }
+    let Some(sid) = extract_muse_session_id(row) else { continue };
+    let updated = ["updated_at_ms", "updatedAtMs", "last_activity_ms", "created_at_ms"]
+      .iter()
+      .find_map(|k| row.get(k).and_then(|v| v.as_u64()))
+      .unwrap_or(0);
+    let path = muse_history_path_with_limit(Some(&sid), 200);
+    let Ok((hst, hval)) = conn.unary_json(SERVICE_DAEMON, "GET", &path, &[], Duration::from_secs(15)).await else {
+      continue;
+    };
+    if !(200..300).contains(&hst) {
+      continue;
+    }
+    let mut messages: Vec<(String, String, u64)> = Vec::new();
+    for entry in muse_history_entries_sorted(&hval) {
+      let role = history_entry_role(entry);
+      if role != "user" && role != "assistant" {
+        continue;
+      }
+      let payload = entry.get("payload").unwrap_or(entry);
+      let text = entry.get("display_text").and_then(extract_muse_value_text)
+        .or_else(|| payload.get("display_text").and_then(extract_muse_value_text))
+        .or_else(|| entry.get("content").and_then(extract_muse_value_text))
+        .or_else(|| payload.get("content").and_then(extract_muse_value_text))
+        .or_else(|| entry.get("text").and_then(extract_muse_value_text))
+        .or_else(|| payload.get("text").and_then(extract_muse_value_text));
+      let Some(text) = text.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) else { continue };
+      if messages.last().is_some_and(|(r, c, _)| r == &role && c == &text) {
+        continue;
+      }
+      let ts = ["created_at_ms", "createdAtMs", "ts_ms", "timestamp_ms"]
+        .iter()
+        .find_map(|k| entry.get(k).and_then(|v| v.as_u64()).or_else(|| payload.get(k).and_then(|v| v.as_u64())))
+        .unwrap_or(0);
+      messages.push((role, text, ts));
+    }
+    if messages.is_empty() {
+      continue;
+    }
+    out.push(WebSideChat { session_id: sid, title, updated_at_ms: updated, messages });
+  }
+  Ok(out)
+}
+
 pub async fn send_side_chat_prompt_with_title(
   account_uuid: &str,
   title: &str,

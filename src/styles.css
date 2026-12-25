@@ -19082,3 +19082,14 @@ html[data-theme="dark"] .pool-warn-hint {
 }
 
 .wx-quota-strip-extra { margin-top: 2px; }
+
+/* FORK compact message card */
+.wx-mobile .wx-mob-chat-row { padding: 7px 10px; gap: 9px; }
+.wx-mobile .wx-mob-chat-row .wx-chat-avatar { width: 38px; height: 38px; flex: 0 0 38px; }
+.wx-mobile .wx-mob-chat-row .wx-chat-body { gap: 2px; }
+.wx-chat-preview-inline { flex: 1; min-width: 0; font-size: 11.5px; color: var(--wx-mob-sub, var(--wx-text-muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-chat-preview-inline.warn { color: #fa5151; }
+.wx-chat-preview-inline.limited { color: #dc2626; }
+.wx-mobile .wx-mob-chat-row .wx-chat-name { flex: 0 1 auto; }
+.account-quota-strip { padding: 2px 12px 8px; }
+.cue-reset-label { font-size: 11px; color: var(--wx-text-muted); white-space: nowrap; }

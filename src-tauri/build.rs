@@ -46,6 +46,7 @@ const APP_COMMANDS: &[&str] = &[
   "send_direct_message",
   "resolve_direct_approval",
   "clear_direct_chat",
+  "sync_muse_web_side_chats",
   "cancel_direct_message",
   "retry_direct_message",
   "export_chat_markdown",

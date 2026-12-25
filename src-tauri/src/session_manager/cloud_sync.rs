@@ -49,7 +49,11 @@ fn sanitize_lan_sync_payload(payload: &mut crate::sync_bundle::SyncBundlePayload
     .retain(|key, _| key.to_ascii_lowercase().starts_with("muse:"));
   payload.dot_oauth_credentials.clear();
   payload.external_agents.clear();
-  payload.cue_direct_chats.clear();
+  // FORK: 聊天记录与归档随局域网同步（仅 Muse 账号）。
+  payload.cue_direct_chats.retain(|c| {
+    c.provider_id.as_ref().is_some_and(|p| p.is_muse())
+      && payload.accounts.iter().any(|a| a.uuid == c.account_uuid)
+  });
   payload.custom_providers.clear();
   payload.prompt_templates.clear();
   payload.notes.clear();

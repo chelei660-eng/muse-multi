@@ -5511,6 +5511,99 @@ impl SessionManager {
     Ok(snap)
   }
 
+
+  // FORK: sync web side chats into local archive.
+  pub async fn sync_muse_web_side_chats(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    raw_uuid: &str,
+  ) -> Result<ManagerSnapshot, String> {
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let key = AccountKey { provider_id: ProviderId::muse(), uuid: uuid.clone() };
+    let cookie = self.read_protocol_cookie_header_for_key(app, &key).await.unwrap_or_default();
+    if cookie.trim().is_empty() {
+      return Err("缺少 Muse 登录 Cookie，请先登录".to_string());
+    }
+    let proxy = {
+      let locked = self.inner.lock().await;
+      locked.store.accounts.iter()
+        .find(|a| a.provider_id.is_muse() && a.uuid == uuid)
+        .and_then(|a| SessionManager::resolve_account_effective_proxy(&locked.store, a).ok().flatten())
+    };
+    let chats = crate::protocol_muse::fetch_web_side_chats(proxy.as_ref(), &cookie).await?;
+    let snap = {
+      let mut locked = self.inner.lock().await;
+      if !locked.store.cue_direct_chats.iter().any(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid) {
+        locked.store.cue_direct_chats.push(CueDirectChatRecord {
+          provider_id: Some(ProviderId::muse()),
+          account_uuid: uuid.clone(),
+          thread_url: None,
+          last_remote_event_id: None,
+          active_topic_id: None,
+          active_topic_title: None,
+          archived_topics: Vec::new(),
+          messages: Vec::new(),
+        });
+      }
+      let chat = locked.store.cue_direct_chats.iter_mut()
+        .find(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid)
+        .ok_or_else(|| "未找到直聊记录".to_string())?;
+      let mut added = 0usize;
+      for web in chats {
+        let topic_id = format!("web-{}", web.session_id);
+        if chat.active_topic_id.as_deref() == Some(topic_id.as_str()) {
+          continue;
+        }
+        let messages = web.messages.iter().enumerate().map(|(i, (role, content, ts))| GroupChatMessage {
+          id: format!("{topic_id}-{i}"),
+          role: role.clone(),
+          sender: None,
+          sender_name: String::new(),
+          content: content.clone(),
+          created_at_ms: *ts,
+          status: GroupReplyStatus::Done,
+          targets: Vec::new(),
+          error: None,
+          stage_label: None,
+          hop_depth: 0,
+          auto_routed_channel: None,
+          media: Vec::new(),
+          pending_approval: None,
+          remote_id: None,
+          note_actions: Vec::new(),
+          reply_to_id: None,
+          task: None,
+        }).collect();
+        let topic = DirectChatTopic {
+          id: topic_id.clone(),
+          title: web.title.clone(),
+          thread_url: Some(format!("muse-sidechat:{}", web.title)),
+          last_remote_event_id: None,
+          updated_at_ms: if web.updated_at_ms > 0 { web.updated_at_ms } else { now_ms() },
+          messages,
+        };
+        if let Some(pos) = chat.archived_topics.iter().position(|x| x.id == topic_id) {
+          chat.archived_topics[pos] = topic;
+        } else {
+          chat.archived_topics.push(topic);
+          added += 1;
+        }
+      }
+      chat.archived_topics.sort_by(|a, b| b.updated_at_ms.cmp(&a.updated_at_ms));
+      chat.archived_topics.truncate(60);
+      locked.persist_metadata()?;
+      self.mark_store_dirty();
+      locked.notice = Some(if added > 0 {
+        format!("已同步网页旁聊，新增 {added} 个到归档")
+      } else {
+        "网页旁聊已是最新".to_string()
+      });
+      Self::snapshot_from_locked(&locked)
+    };
+    self.emit_snapshot(app, &snap);
+    Ok(snap)
+  }
+
   pub async fn switch_direct_chat_topic(
     self: &Arc<Self>,
     app: &AppHandle,

@@ -631,6 +631,20 @@ async fn resolve_direct_approval(
 }
 
 #[tauri::command]
+#[tauri::command]
+async fn sync_muse_web_side_chats(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以同步旁聊".to_string());
+  }
+  mgr.sync_muse_web_side_chats(&app, &uuid).await
+}
+
+#[tauri::command]
 async fn clear_direct_chat(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -4682,6 +4696,7 @@ pub fn run() {
       send_direct_message,
       resolve_direct_approval,
       clear_direct_chat,
+      sync_muse_web_side_chats,
       cancel_direct_message,
       retry_direct_message,
       export_chat_markdown,

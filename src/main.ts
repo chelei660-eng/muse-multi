@@ -2069,6 +2069,7 @@ function attachMediaToGroupComposer(
 }
 
 let directTopicsOpen = false;
+const webSideChatSyncAt = new Map<string, number>();
 let pendingScrollMessageId: string | null = null;
 let dashboardProviderFilter = "all";
 let dashboardStatusFilter: "all" | "alerts" | "available" = "all";
@@ -4526,10 +4527,23 @@ interface SidebarQuotaSummary {
   extraRow?: { barPct: number | null; text: string; resetText: string } | null;
 }
 
+function zhQuotaText(raw: string | null | undefined): string {
+  let s = tBackend((raw ?? "").trim());
+  if (!s) return "";
+  s = s.replace(/Free plan/gi, "免费版").replace(/Pro plan/gi, "专业版").replace(/Plus plan/gi, "Plus版");
+  s = s.replace(/Weekly limit resets on (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})/gi,
+    (_m, mon: string, day: string) => `${{jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12}[mon.toLowerCase()]}月${day}日重置`);
+  s = s.replace(/(\d+(?:\.\d+)?)\s*B\s*tokens?\s*left/gi, (_m, n: string) => `剩余 ${Math.round(parseFloat(n) * 10)} 亿 tokens`);
+  s = s.replace(/(\d+(?:\.\d+)?)\s*M\s*tokens?\s*left/gi, (_m, n: string) => `剩余 ${Math.round(parseFloat(n) * 100)} 万 tokens`);
+  s = s.replace(/(\d+(?:\.\d+)?)%\s*used/gi, "已用 $1%").replace(/\bused\b/gi, "已用");
+  s = s.replace(/tokens?\s*left/gi, "tokens 剩余").replace(/never expires?/gi, "从不过期");
+  return s;
+}
+
 function formatCompactSidebarReset(raw: string | null): string {
   const short = formatShortResetText(raw);
   if (!short) return "";
-  if (!/(重置|有效|后|天|小时|分|秒|reset|expire|valid|\d)/i.test(short)) {
+  if (!/(重置|有效|后|天|小时|分|秒|reset|expire|valid|\d|从不过期|never)/i.test(short)) {
     return "";
   }
   return short.replace(/^约\s*/, "").trim();
@@ -4627,7 +4641,7 @@ function buildSidebarQuotaSummary(
         Boolean(d.extraLabel || d.extraValue || d.extraUsedPercent !== null) &&
         !quotaState.extraDepleted;
       // FORK: show free-plan and extra quota amounts separately.
-      const planName = d.planLabel && !/基础额度/.test(d.planLabel) ? tBackend(d.planLabel) : t("免费");
+      const planName = d.planLabel && !/基础额度/.test(d.planLabel) ? zhQuotaText(d.planLabel) : t("免费版");
       const baseText = `${planName}${t("已用 {0}%", usedPct)}`;
       const extraText = hasUsableExtra
         ? typeof d.extraUsedPercent === "number"
@@ -4649,7 +4663,7 @@ function buildSidebarQuotaSummary(
                   ? Math.max(0, Math.min(100, d.extraUsedPercent))
                   : null,
               text: extraText,
-              resetText: formatCompactSidebarReset(d.extraSubtext ?? null),
+              resetText: formatCompactSidebarReset(d.extraSubtext ?? null) || t("从不过期"),
             }
           : null,
         title: [acc.quotaText ? tBackend(acc.quotaText) : baseText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
@@ -10165,7 +10179,7 @@ function formatShortResetText(raw: string | null): string {
     const zhReset = inner.endsWith("重置") ? inner : t("{0}重置", inner);
     return tBackend(zhReset);
   }
-  return tBackend(clean);
+  return zhQuotaText(clean);
 }
 
 function formatShortExtraText(
@@ -15960,8 +15974,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                               </td>
                               <td><span class="dash-status-pill ${statusCls}">${escapeHtml(statusTxt)}</span></td>
                               <td>
-                                <div>${escapeHtml(acc.quotaText ? tBackend(acc.quotaText) : pres.state === "limited" ? t("已耗尽") : "—")}</div>
-                                ${pres.resetText ? `<div class="dash-sub-note">${tHtml("重置: {0}", escapeHtml(pres.resetText))}</div>` : ""}
+                                <div>${escapeHtml(acc.quotaText ? zhQuotaText(acc.quotaText) : pres.state === "limited" ? t("已耗尽") : "—")}</div>
+                                ${pres.resetText ? `<div class="dash-sub-note">${escapeHtml(pres.resetText)}</div>` : ""}
                               </td>
                               <td><span class="dash-cookie-pill ${ck?.tone ?? "normal"}">${escapeHtml(isCustom ? t("不校验") : ck?.shortText ?? (acc.authState === "logged_out" ? t("未登录") : t("有效/未知")))}</span></td>
                               <td>
@@ -16709,11 +16723,7 @@ function renderAccountRowHtml(
     isLoggedOut || hasPageError
       ? { status: "normal" as QuotaStatus, label: "", extraDepleted: false }
       : resolveQuotaState(acc);
-  const {
-    status: alertStatus,
-    label: alertLabel,
-    extraDepleted,
-  } = quotaState;
+  const { status: alertStatus, label: alertLabel } = quotaState;
 
   const isMac = navigator.userAgent.includes("Mac");
   const shortcutHint =
@@ -16856,9 +16866,8 @@ function renderAccountRowHtml(
           <div class="account-alias-row">
             <span class="account-alias" title="${escapeHtml(localizeAccountAlias(acc.alias))}">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
             ${proxyBadgeHtml}
-            ${!isMobile ? `${lightweightBadgeHtml}${shortcutHint}${timezoneBadgeHtml}${ipRiskBadgeHtml}${alertBadgeHtml}` : ""}
+            ${!isMobile ? `${lightweightBadgeHtml}${shortcutHint}${timezoneBadgeHtml}${ipRiskBadgeHtml}${alertBadgeHtml}` : mobileBadgesInner}
           </div>
-          ${mobileBadgesInner ? `<div class="account-mobile-badges">${mobileBadgesInner}</div>` : ""}
           ${showManualAliasHint ? `<div class="alias-manual-hint"><span>${tHtml("未获取到邮箱")}</span><button class="inline-rename-link" data-provider-id="${escapeHtml(acc.providerId)}" data-rename-uuid="${escapeHtml(acc.uuid)}" type="button">${tHtml("手动改名")}</button></div>` : ""}
           ${compactSubHtml}
           ${!hasDetail && !isLoggedOut && !hasPageError && !switching && cookieInfo ? `<div class="cookie-expiry-line inline ${cookieInfo.tone}" title="${escapeHtml(cookieInfo.tooltip)}"><span class="cookie-expiry-dot"></span><span>${escapeHtml(cookieInfo.shortText)}</span></div>` : ""}
@@ -16883,7 +16892,7 @@ function renderAccountRowHtml(
           ${isMobile && canReorder ? `<button class="mob-drag-handle" data-mob-drag-provider="${escapeHtml(acc.providerId)}" data-mob-drag-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("长按拖动排序")}" aria-label="${tHtml("长按拖动排序")}" type="button">${ICON_GRIP_SIX}</button>` : ""}
         </div>
       </div>
-      ${!isLoggedOut && !hasPageError && acc.quotaDetail ? renderQuotaDetailPanel(acc.quotaDetail, alertStatus, extraDepleted) : ""}
+      ${!isLoggedOut && !hasPageError && acc.quotaDetail ? `<div class="account-quota-strip">${renderSidebarQuotaStrip(acc, buildSidebarQuotaSummary(acc, resolveAccountPresence(state, acc), resolveQuotaState(acc)))}</div>` : ""}
       ${hasDetail && cookieInfo ? `<div class="cookie-expiry-line ${cookieInfo.tone}" title="${escapeHtml(cookieInfo.tooltip)}"><span class="cookie-expiry-dot"></span><span>${escapeHtml(cookieInfo.shortText)}</span></div>` : ""}
     </div>
   `;
@@ -17114,21 +17123,13 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
           <div class="wx-chat-body">
             <div class="wx-chat-top">
               <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
+              <span class="wx-chat-preview-inline ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(preview)}</span>
               ${acc.groupName ? `<span class="wx-group-pill" title="${escapeHtml(acc.groupName)}">${escapeHtml(acc.groupName)}</span>` : ""}
               ${renderVideoCooldownPillHtml(acc)}
+              <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
               <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡协议") : t(" · 网页")}</span>
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
-            </div>
-            <div class="wx-chat-sub">
-              <span class="wx-chat-preview ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(preview)}</span>
-              <span class="wx-chat-sub-ops">
-                <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
-                ${
-                  presence.state === "offline"
-                    ? `<button class="wx-mob-del-btn" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>`
-                    : ""
-                }
-              </span>
+              ${presence.state === "offline" ? `<button class="wx-mob-del-btn" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("移除该账号")}" type="button">${ICON_TRASH}</button>` : ""}
             </div>
             ${renderSidebarQuotaStrip(acc, sidebarQuota)}
           </div>
@@ -18377,14 +18378,14 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
     : t("给 {0} 发消息（支持图片/文件拖入或粘贴，Enter 发送，Shift+Enter 换行）", cfg.displayName);
 
   const archivedTopics: DirectChatTopic[] = directChat?.archivedTopics ?? [];
-  const hasTopics = archivedTopics.length > 0;
   const activeTopicTitle = directChat?.activeTopicTitle?.trim() || t("当前对话");
   const topicsPopoverHtml =
-    directTopicsOpen && (hasTopics || allMessages.length > 0)
+    directTopicsOpen
       ? `
         <div class="direct-topics-popover" role="menu">
           <div class="direct-topics-head">
-            <span>${tHtml("历史话题 ({0})", archivedTopics.length)}</span>
+            <span>${tHtml("归档 ({0})", archivedTopics.length)}</span>
+            ${cfg.providerId === "muse" ? `<button id="direct-sync-web-btn" class="mini-link-btn" type="button">${tHtml("同步网页旁聊")}</button>` : ""}
             <button id="direct-topics-close-btn" class="mini-link-btn" type="button">${tHtml("关闭")}</button>
           </div>
           <div class="direct-topic-item active">
@@ -18394,6 +18395,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
             </div>
             ${allMessages.length > 0 ? `<button class="mini-link-btn danger" data-delete-topic-id="__current__" type="button" title="${tHtml("清空当前对话记录")}">${tHtml("清空")}</button>` : ""}
           </div>
+          ${archivedTopics.length === 0 ? `<div class="direct-topic-item"><div class="direct-topic-meta">${tHtml("暂无归档，点「新旁聊」后旧聊天会出现在这里")}</div></div>` : ""}
           ${archivedTopics
             .map(
               (t) => `
@@ -18425,7 +18427,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
         <div class="group-header-actions cue-direct-actions">
           <button id="direct-search-toggle-btn" class="btn ${directSearchOpen ? "primary" : ""}" type="button" title="${tHtml("搜索当前对话")}">${ICON_SEARCH}</button>
           <button id="direct-export-md-btn" class="btn" type="button" title="${tHtml("导出为 Markdown")}" ${allMessages.length === 0 ? "disabled" : ""}>${ICON_EXPORT}</button>
-          ${hasTopics ? `<div class="direct-topics-wrap"><button id="direct-topics-toggle-btn" class="btn ${directTopicsOpen ? "primary" : ""}" type="button" title="${tHtml("切换历史话题")}">${ICON_HISTORY}<span>${tHtml("话题({0})", archivedTopics.length)}</span></button>${topicsPopoverHtml}</div>` : ""}
+          ${`<div class="direct-topics-wrap"><button id="direct-topics-toggle-btn" class="btn ${directTopicsOpen ? "primary" : ""}" type="button" title="${tHtml("归档旧聊天")}">${ICON_HISTORY}<span>${tHtml("归档({0})", archivedTopics.length)}</span></button>${topicsPopoverHtml}</div>`}
           <button id="cue-direct-new-topic-btn" class="btn" type="button" ${!canNewTopic || cueStageBusy ? "disabled" : ""}>${newTopicLabel}</button>
           ${cfg.extraHeaderActionsHtml}
           ${cfg.logoutBtnHtml ?? ""}
@@ -18448,7 +18450,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
         </div>
         <div class="group-header-actions cue-direct-actions wx-mob-hdr-ops">
           <button id="direct-search-toggle-btn" class="wx-hdr-btn icon-only ${directSearchOpen ? "active" : ""}" type="button" title="${tHtml("搜索当前对话")}">${ICON_SEARCH}</button>
-          ${hasTopics ? `<div class="direct-topics-wrap"><button id="direct-topics-toggle-btn" class="wx-hdr-btn ${directTopicsOpen ? "active" : ""}" type="button" title="${tHtml("历史话题")}">${tHtml("话题({0})", archivedTopics.length)}</button>${topicsPopoverHtml}</div>` : ""}
+          ${`<div class="direct-topics-wrap"><button id="direct-topics-toggle-btn" class="wx-hdr-btn ${directTopicsOpen ? "active" : ""}" type="button" title="${tHtml("归档旧聊天")}">${tHtml("归档({0})", archivedTopics.length)}</button>${topicsPopoverHtml}</div>`}
           <button id="cue-direct-new-topic-btn" class="wx-hdr-btn" type="button" ${!canNewTopic || cueStageBusy ? "disabled" : ""}>${newTopicLabel}</button>
           ${cfg.extraHeaderActionsHtml}
           ${cfg.logoutBtnHtml ?? ""}
@@ -18658,16 +18660,20 @@ function renderNativeDirectStageCard(
     const headerAvatar = headerAvatarUrl
       ? `<img src="${escapeHtml(headerAvatarUrl)}" alt="" class="cue-direct-avatar" />`
       : `<div class="cue-direct-logo">${renderProviderLogo(provider)}</div>`;
+    const cueResetLabel = acc.quotaDetail ? formatShortResetText(acc.quotaDetail.planSubtext ?? null) : "";
     const cueQuotaLabel = acc.quotaDetail
       ? [
-          tBackend(acc.quotaDetail.planLabel),
-          tBackend(acc.quotaDetail.planSubtext || acc.quotaDetail.planValue),
-          acc.quotaDetail.extraValue ? t("额外 {0}", tBackend(acc.quotaDetail.extraValue)) : "",
+          `${zhQuotaText(acc.quotaDetail.planLabel)}${typeof acc.quotaDetail.planUsedPercent === "number" ? `已用 ${acc.quotaDetail.planUsedPercent}%` : ""}`,
+          typeof acc.quotaDetail.extraUsedPercent === "number"
+            ? `额外已用 ${acc.quotaDetail.extraUsedPercent}%${acc.quotaDetail.extraValue ? `（${zhQuotaText(acc.quotaDetail.extraValue)}）` : ""}`
+            : acc.quotaDetail.extraValue
+              ? t("额外 {0}", zhQuotaText(acc.quotaDetail.extraValue))
+              : "",
         ]
           .filter(Boolean)
           .join(" · ")
       : acc.quotaText && acc.quotaText !== "协议已连接"
-        ? tBackend(acc.quotaText)
+        ? zhQuotaText(acc.quotaText)
         : "";
     const cueQuotaTitle = acc.quotaDetail?.extraSubtext
       ? tBackend(acc.quotaDetail.extraSubtext)
@@ -18708,7 +18714,7 @@ function renderNativeDirectStageCard(
         <div class="wx-mode-seg" role="group" aria-label="${tHtml("对话模式切换")}">
           <span class="wx-mode-opt active">${tHtml("⚡ 协议")}</span>
           <button id="direct-switch-webview-btn" class="wx-mode-opt" type="button" title="${tHtml("切换为网页隔离模式")}" ${cueStageBusy ? "disabled" : ""}>${tHtml("网页")}</button>
-        </div>
+        </div>${cueResetLabel ? `<span class="cue-reset-label">${escapeHtml(cueResetLabel)}</span>` : ""}
       `;
     const quotaPillHtml =
       presence.state === "limited"
@@ -29587,6 +29593,19 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         });
       });
     });
+    document.querySelector("#direct-sync-web-btn")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      void runCueStageAction(async () => {
+        snapshot = await invoke<ManagerSnapshot>("sync_muse_web_side_chats", { uuid: activeCueUuid });
+        webSideChatSyncAt.set(activeCueUuid, Date.now());
+      });
+    });
+    if (activeDirectPid === "muse" && Date.now() - (webSideChatSyncAt.get(activeCueUuid) ?? 0) > 300_000) {
+      webSideChatSyncAt.set(activeCueUuid, Date.now());
+      void invoke<ManagerSnapshot>("sync_muse_web_side_chats", { uuid: activeCueUuid })
+        .then((snap) => { snapshot = snap; rerenderPreservingScroll(); })
+        .catch(() => undefined);
+    }
     document.querySelector("#cue-direct-new-topic-btn")?.addEventListener("click", () => {
       directTopicsOpen = false;
       void runCueStageAction(async () => {
