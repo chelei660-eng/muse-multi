@@ -631,7 +631,6 @@ async fn resolve_direct_approval(
 }
 
 #[tauri::command]
-#[tauri::command]
 async fn sync_muse_web_side_chats(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
