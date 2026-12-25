@@ -151,6 +151,8 @@
     "allow-start-relay-sync-share",
     "allow-stop-lan-sync-share",
     "allow-pull-lan-sync-share",
+    "allow-preview-lan-sync-share",
+    "allow-confirm-lan-sync-import",
     "allow-scan-sync-qr-code",
     "allow-test-webdav-sync",
     "allow-push-webdav-sync",

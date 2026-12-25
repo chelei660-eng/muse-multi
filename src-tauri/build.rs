@@ -152,6 +152,8 @@ const APP_COMMANDS: &[&str] = &[
   "start_relay_sync_share",
   "stop_lan_sync_share",
   "pull_lan_sync_share",
+  "preview_lan_sync_share",
+  "confirm_lan_sync_import",
   "scan_sync_qr_code",
   "test_webdav_sync",
   "push_webdav_sync",
