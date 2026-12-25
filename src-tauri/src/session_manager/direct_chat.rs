@@ -3384,17 +3384,36 @@ impl SessionManager {
             .await
           } else if key.provider_id.is_muse() {
             let prompt_to_send = context_prompt.as_deref().unwrap_or(&content);
-            let mut muse_res = mgr
-              .send_muse_protocol_with_tracking(
-                &key,
-                proxy_url.as_ref(),
-                &cookie_header,
-                prompt_to_send,
-                &attachments,
-                Some(prog_tx.clone()),
-                None,
-              )
-              .await;
+            let side_title = bound_thread_url
+              .as_deref()
+              .and_then(|u| u.strip_prefix("muse-sidechat:"))
+              .map(str::to_string);
+            let mut muse_res = if let Some(title) = side_title.as_deref() {
+              mgr
+                .send_muse_side_chat_with_tracking(
+                  &key,
+                  title,
+                  proxy_url.as_ref(),
+                  &cookie_header,
+                  prompt_to_send,
+                  &attachments,
+                  Some(prog_tx.clone()),
+                  None,
+                )
+                .await
+            } else {
+              mgr
+                .send_muse_protocol_with_tracking(
+                  &key,
+                  proxy_url.as_ref(),
+                  &cookie_header,
+                  prompt_to_send,
+                  &attachments,
+                  Some(prog_tx.clone()),
+                  None,
+                )
+                .await
+            };
             let (auto_sw_enabled, max_switches) = mgr.muse_video_switch_config().await;
             let mut tried_uuids: HashSet<String> = HashSet::from([key.uuid.clone()]);
             let mut switch_count = 0u8;
@@ -5468,7 +5487,12 @@ impl SessionManager {
         Self::archive_current_direct_topic(chat);
         chat.active_topic_id = Some(format!("topic-{}", Uuid::new_v4().simple()));
         chat.active_topic_title = None;
-        chat.thread_url = None;
+        // FORK: muse "new conversation" opens a fresh side chat.
+        chat.thread_url = if provider_id.is_muse() {
+          Some(format!("muse-sidechat:Muse多开旁聊 {}", &Uuid::new_v4().simple().to_string()[..8]))
+        } else {
+          None
+        };
         chat.last_remote_event_id = None;
         chat.messages.clear();
       }

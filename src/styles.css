@@ -9294,12 +9294,13 @@ body,
   align-items: center;
   gap: 6px;
   min-width: 0;
-  margin-top: 3px;
-  line-height: 1.25;
+  margin-top: 2px;
+  line-height: 1.2;
 }
 
 .wx-quota-bar {
-  width: 38px;
+  flex: 1 1 auto;
+  min-width: 36px;
   height: 4px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.24);
@@ -19080,4 +19081,4 @@ html[data-theme="dark"] .pool-warn-hint {
   background: rgba(239, 68, 68, 0.1);
 }
 
-.wx-quota-strip-extra { margin-top: 3px; }
+.wx-quota-strip-extra { margin-top: 2px; }
