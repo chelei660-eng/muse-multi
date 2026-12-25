@@ -706,24 +706,47 @@ async fn discover_muse_sub_action_id(
     }
   }
   script_paths.truncate(300);
+  // FORK: scan chunks concurrently; sequential scanning timed out
+  // on mobile networks before finishing (quota never updated).
   let (mut scanned, mut bytes, mut hits) = (0usize, 0usize, 0usize);
-  for path in script_paths {
-    if let Ok(resp) = client
-      .get(format!("{MUSE_ORIGIN}{path}"))
-      .headers(muse_headers(cookie_header))
-      .send()
-      .await
-    {
-      if let Ok(js) = resp.text().await {
-        scanned += 1;
-        bytes += js.len();
-        if js.contains("fetchSubscriptionAction") {
-          hits += 1;
-        }
-        if let Some(id) = extract_muse_sub_action_id_from_script(&js) {
-          return (Some(id), String::new());
-        }
+  let mut set = tokio::task::JoinSet::new();
+  let mut iter = script_paths.into_iter();
+  let spawn_one = |set: &mut tokio::task::JoinSet<Option<(usize, bool, Option<String>)>>,
+                   client: reqwest::Client,
+                   cookie: String,
+                   path: String| {
+    set.spawn(async move {
+      let resp = client
+        .get(format!("{MUSE_ORIGIN}{path}"))
+        .headers(muse_headers(&cookie))
+        .send()
+        .await
+        .ok()?;
+      let js = resp.text().await.ok()?;
+      let hit = js.contains("fetchSubscriptionAction");
+      let id = extract_muse_sub_action_id_from_script(&js);
+      Some((js.len(), hit, id))
+    });
+  };
+  for _ in 0..8 {
+    if let Some(path) = iter.next() {
+      spawn_one(&mut set, client.clone(), cookie_header.to_string(), path);
+    }
+  }
+  while let Some(joined) = set.join_next().await {
+    if let Ok(Some((len, hit, id))) = joined {
+      scanned += 1;
+      bytes += len;
+      if hit {
+        hits += 1;
       }
+      if let Some(id) = id {
+        set.abort_all();
+        return (Some(id), String::new());
+      }
+    }
+    if let Some(path) = iter.next() {
+      spawn_one(&mut set, client.clone(), cookie_header.to_string(), path);
     }
   }
   (
