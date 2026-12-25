@@ -19097,3 +19097,6 @@ html[data-theme="dark"] .pool-warn-hint {
 /* FORK archive popover + contacts badge */
 .wx-mobile .direct-topics-popover { position: fixed; left: 12px; right: 12px; width: auto; top: calc(env(safe-area-inset-top, 0px) + 158px); z-index: 220; max-height: 55vh; }
 .wx-mobile .account-alias-row .account-alias { flex: 0 1 auto; }
+
+.wx-mobile .direct-topics-popover { background: var(--wx-mob-surface, #ffffff); border: 1px solid var(--wx-mob-divider, #e2e8f0); box-shadow: 0 16px 40px rgba(0,0,0,.28); border-radius: 14px; }
+:root[data-theme="dark"] .wx-mobile .direct-topics-popover { background: #141d38; border-color: #2b3f7d; }
