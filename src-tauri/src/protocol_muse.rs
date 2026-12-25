@@ -637,7 +637,7 @@ async fn post_muse_sub_action(
   client: &reqwest::Client,
   cookie_header: &str,
   action_id: &str,
-) -> Option<(Option<String>, Option<u8>, QuotaDetail)> {
+) -> Result<(Option<String>, Option<u8>, QuotaDetail), String> {
   let mut h = muse_headers(cookie_header);
   h.insert(
     reqwest::header::ACCEPT,
@@ -656,12 +656,14 @@ async fn post_muse_sub_action(
     .body("[{\"includeAgreement\":true}]")
     .send()
     .await
-    .ok()?;
+    .map_err(|e| format!("net:{e}"))?;
+  let status = resp.status().as_u16();
   if !resp.status().is_success() {
-    return None;
+    return Err(format!("http{status}"));
   }
-  let body = resp.text().await.ok()?;
+  let body = resp.text().await.map_err(|e| format!("read:{e}"))?;
   parse_muse_subscription_response(&body)
+    .ok_or_else(|| format!("parse:len{}", body.len()))
 }
 
 pub async fn fetch_account_status(
@@ -688,20 +690,28 @@ pub async fn fetch_account_status(
     .unwrap_or_else(|| DEFAULT_MUSE_SUB_ACTION_ID.to_string());
 
   let mut parsed = post_muse_sub_action(&client, cookie_header, &action_id).await;
-  if parsed.is_none() {
-    if let Some(fresh_id) = discover_muse_sub_action_id(&client, cookie_header).await {
-      if fresh_id != action_id {
+  if parsed.is_err() {
+    match discover_muse_sub_action_id(&client, cookie_header).await {
+      Some(fresh_id) if fresh_id != action_id => {
         if let Ok(mut g) = MUSE_SUB_ACTION_ID.get_or_init(|| Mutex::new(None)).lock() {
           *g = Some(fresh_id.clone());
         }
         parsed = post_muse_sub_action(&client, cookie_header, &fresh_id).await;
       }
+      Some(_) => {}
+      None => {
+        if let Err(e) = &mut parsed {
+          *e = format!("{e}+nodiscover");
+        }
+      }
     }
   }
 
+  // FORK: surface the failure reason in the quota column instead of
+  // silently showing "—" (upstream behaviour), so it can be diagnosed.
   let (quota_text, quota_percent, quota_detail) = match parsed {
-    Some((qt, qp, qd)) => (qt, qp, Some(qd)),
-    None => (None, None, None),
+    Ok((qt, qp, qd)) => (qt, qp, Some(qd)),
+    Err(e) => (Some(format!("quota-err:{e}")), None, None),
   };
   ProtocolOutcome::Ok(MuseAccountStatus {
     quota_text,
