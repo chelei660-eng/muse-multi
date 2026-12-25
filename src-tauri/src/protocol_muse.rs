@@ -592,6 +592,23 @@ fn extract_muse_sub_action_id_from_script(js: &str) -> Option<String> {
       from = pos + needle.len();
     }
   }
+  // Fallback: hex id in a createServerReference call whose surrounding
+  // code mentions subscription (action may have been renamed).
+  let lower = js.to_ascii_lowercase();
+  let mut from = 0usize;
+  while let Some(rel) = lower[from..].find("createserverreference") {
+    let pos = from + rel;
+    let end = (pos + 900).min(js.len());
+    let slice = &js[pos..end];
+    if slice.to_ascii_lowercase().contains("subscription") {
+      for part in slice.split(['"', '\'']) {
+        if (32..=64).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_hexdigit()) {
+          return Some(part.to_string());
+        }
+      }
+    }
+    from = pos + 21;
+  }
   None
 }
 
@@ -614,9 +631,9 @@ async fn discover_muse_sub_action_id(
   client: &reqwest::Client,
   cookie_header: &str,
   html: &str,
-) -> Option<String> {
+) -> (Option<String>, String) {
   if let Some(id) = extract_muse_sub_action_id_from_script(html) {
-    return Some(id);
+    return (Some(id), String::new());
   }
   let mut script_paths = Vec::new();
   let mut rest = html;
@@ -646,7 +663,7 @@ async fn discover_muse_sub_action_id(
     {
       if let Ok(page_html) = resp.text().await {
         if let Some(id) = extract_muse_sub_action_id_from_script(&page_html) {
-          return Some(id);
+          return (Some(id), String::new());
         }
         let mut rest = page_html.as_str();
         while let Some(idx) = rest.find("/_next/static/") {
@@ -689,6 +706,7 @@ async fn discover_muse_sub_action_id(
     }
   }
   script_paths.truncate(300);
+  let (mut scanned, mut bytes, mut hits) = (0usize, 0usize, 0usize);
   for path in script_paths {
     if let Ok(resp) = client
       .get(format!("{MUSE_ORIGIN}{path}"))
@@ -697,13 +715,21 @@ async fn discover_muse_sub_action_id(
       .await
     {
       if let Ok(js) = resp.text().await {
+        scanned += 1;
+        bytes += js.len();
+        if js.contains("fetchSubscriptionAction") {
+          hits += 1;
+        }
         if let Some(id) = extract_muse_sub_action_id_from_script(&js) {
-          return Some(id);
+          return (Some(id), String::new());
         }
       }
     }
   }
-  None
+  (
+    None,
+    format!("h{}s{}b{}k{}", html.len() / 1024, scanned, bytes / 1024, hits),
+  )
 }
 
 async fn post_muse_sub_action(
@@ -771,16 +797,16 @@ pub async fn fetch_account_status(
         parsed = Ok(found);
       } else {
         match discover_muse_sub_action_id(&client, cookie_header, &html).await {
-      Some(fresh_id) if fresh_id != action_id => {
+      (Some(fresh_id), _) if fresh_id != action_id => {
         if let Ok(mut g) = MUSE_SUB_ACTION_ID.get_or_init(|| Mutex::new(None)).lock() {
           *g = Some(fresh_id.clone());
         }
         parsed = post_muse_sub_action(&client, cookie_header, &fresh_id).await;
       }
-          Some(_) => {}
-          None => {
+          (Some(_), _) => {}
+          (None, diag) => {
             if let Err(e) = &mut parsed {
-              *e = format!("{e}+nodiscover");
+              *e = format!("{e}+nodiscover:{diag}");
             }
           }
         }
