@@ -18665,7 +18665,7 @@ function renderNativeDirectStageCard(
       ? [
           `${zhQuotaText(acc.quotaDetail.planLabel)}${typeof acc.quotaDetail.planUsedPercent === "number" ? `已用 ${acc.quotaDetail.planUsedPercent}%` : ""}`,
           typeof acc.quotaDetail.extraUsedPercent === "number"
-            ? `额外已用 ${acc.quotaDetail.extraUsedPercent}%${acc.quotaDetail.extraValue ? `（${zhQuotaText(acc.quotaDetail.extraValue)}）` : ""}`
+            ? `额外已用 ${acc.quotaDetail.extraUsedPercent}%${acc.quotaDetail.extraValue && /tokens/i.test(acc.quotaDetail.extraValue) ? `（${zhQuotaText(acc.quotaDetail.extraValue).replace(/^已用\s*\d+(?:\.\d+)?%\s*/,"")}）` : ""}`
             : acc.quotaDetail.extraValue
               ? t("额外 {0}", zhQuotaText(acc.quotaDetail.extraValue))
               : "",

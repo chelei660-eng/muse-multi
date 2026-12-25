@@ -19093,3 +19093,7 @@ html[data-theme="dark"] .pool-warn-hint {
 .wx-mobile .wx-mob-chat-row .wx-chat-name { flex: 0 1 auto; }
 .account-quota-strip { padding: 2px 12px 8px; }
 .cue-reset-label { font-size: 11px; color: var(--wx-text-muted); white-space: nowrap; }
+
+/* FORK archive popover + contacts badge */
+.wx-mobile .direct-topics-popover { position: fixed; left: 12px; right: 12px; width: auto; top: calc(env(safe-area-inset-top, 0px) + 158px); z-index: 220; max-height: 55vh; }
+.wx-mobile .account-alias-row .account-alias { flex: 0 1 auto; }
