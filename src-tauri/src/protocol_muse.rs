@@ -635,8 +635,60 @@ async fn discover_muse_sub_action_id(
       break;
     }
   }
-  // FORK: scan every chunk the homepage references (upstream stopped
-  // at 12, which misses the subscription chunk on current bundles).
+  // FORK: the subscription action may live in a lazy chunk only
+  // referenced from settings/billing pages or the build manifest.
+  for page in ["/settings", "/settings/subscription", "/subscription", "/account", "/billing"] {
+    if let Ok(resp) = client
+      .get(format!("{MUSE_ORIGIN}{page}"))
+      .headers(muse_headers(cookie_header))
+      .send()
+      .await
+    {
+      if let Ok(page_html) = resp.text().await {
+        if let Some(id) = extract_muse_sub_action_id_from_script(&page_html) {
+          return Some(id);
+        }
+        let mut rest = page_html.as_str();
+        while let Some(idx) = rest.find("/_next/static/") {
+          let sub = &rest[idx..];
+          if let Some(end) = sub.find(['"', '\\', '<', ' ']) {
+            let path = &sub[..end];
+            if path.ends_with(".js") && !script_paths.contains(&path.to_string()) {
+              script_paths.push(path.to_string());
+            }
+            rest = &sub[end..];
+          } else {
+            break;
+          }
+        }
+      }
+    }
+  }
+  // Build manifest lists every chunk in the deployment.
+  if let Some(first) = script_paths.first().cloned() {
+    let parts: Vec<&str> = first.split('/').collect();
+    if parts.len() > 3 {
+      let manifest = format!("/_next/static/{}/_buildManifest.js", parts[3]);
+      if let Ok(resp) = client
+        .get(format!("{MUSE_ORIGIN}{manifest}"))
+        .headers(muse_headers(cookie_header))
+        .send()
+        .await
+      {
+        if let Ok(js) = resp.text().await {
+          for part in js.split('"') {
+            if part.ends_with(".js") {
+              let path = format!("/_next/{part}");
+              if !script_paths.contains(&path) {
+                script_paths.push(path);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  script_paths.truncate(300);
   for path in script_paths {
     if let Ok(resp) = client
       .get(format!("{MUSE_ORIGIN}{path}"))
