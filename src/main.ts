@@ -4596,7 +4596,7 @@ function buildSidebarQuotaSummary(
         wideText,
         narrowText,
         resetText,
-        title: [acc.quotaText ? tBackend(acc.quotaText) : baseText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
+        title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
       };
     }
 
@@ -4652,7 +4652,7 @@ function buildSidebarQuotaSummary(
               resetText: formatCompactSidebarReset(d.extraSubtext ?? null),
             }
           : null,
-        title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
+        title: [acc.quotaText ? tBackend(acc.quotaText) : baseText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
       };
     }
 
