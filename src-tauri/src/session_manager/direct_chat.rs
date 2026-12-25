@@ -654,15 +654,19 @@ impl SessionManager {
       .store
       .accounts
       .iter_mut()
-      .find(|a| {
-        a.provider_id == key.provider_id
-          && a.uuid == key.uuid
-          && a.auth_state == AuthState::Authenticated
-      })
+      .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
     else {
       return false;
     };
     let mut changed = false;
+    // FORK: quota fetch succeeded => login is valid even if the
+    // webview login never flipped auth_state (common on iOS).
+    if (quota_text_opt.is_some() || quota_detail_opt.is_some())
+      && target.auth_state != AuthState::Authenticated
+    {
+      target.auth_state = AuthState::Authenticated;
+      changed = true;
+    }
     if let Some(detail) = quota_detail_opt {
       if target.quota_detail.as_ref() != Some(&detail) {
         target.quota_detail = Some(detail);
@@ -715,7 +719,7 @@ impl SessionManager {
       let Some(acc) = locked.store.accounts.iter().find(|a| {
         a.provider_id == key.provider_id
           && a.uuid == key.uuid
-          && a.auth_state == AuthState::Authenticated
+          && (a.auth_state == AuthState::Authenticated || a.provider_id.is_muse())
       }) else {
         return false;
       };
@@ -827,7 +831,7 @@ impl SessionManager {
         .accounts
         .iter()
         .filter(|a| {
-          a.auth_state == AuthState::Authenticated
+          (a.auth_state == AuthState::Authenticated || a.provider_id.is_muse())
             && !a.lightweight_chat
             && (a.provider_id.is_muse()
               || a.provider_id.is_hark()

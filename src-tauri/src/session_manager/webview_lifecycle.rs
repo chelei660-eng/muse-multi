@@ -627,7 +627,7 @@ impl SessionManager {
           .accounts
           .iter()
           .filter(|a| {
-            a.auth_state == AuthState::Authenticated
+            (a.auth_state == AuthState::Authenticated || a.provider_id.is_muse())
               && a.lightweight_chat
               && (a.provider_id.is_hark()
                 || a.provider_id.is_muse()
