@@ -2146,7 +2146,7 @@ impl SessionManager {
     .initialization_script(PROTOCOL_CAPTURE_INIT_JS)
     .initialization_script(desktop_bridge_js.to_string())
     .initialization_script(external_links_script)
-    .initialization_script(r#"(() => { if (!location.hostname.endsWith('muse.ai')) return; const ids = JSON.parse(localStorage.getItem('__maamPendingDelete') || '[]'); ids.forEach(id => { fetch('/api/session/delete', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({session_id:id})}).catch(()=>{}); }); })();"#);
+.initialization_script(format!(r#"(() => {{ if (!location.hostname.endsWith('muse.ai')) return; const ids = {}; ids.forEach(id => {{ fetch('/api/session/delete', {{method:'POST', headers:{{'content-type':'application/json'}}, body: JSON.stringify({{session_id:id}})}}).catch(()=>{{}}); }}); }})();"#, serde_json::json!(self.inner.try_lock().map(|l| l.store.cue_direct_chats.iter().flat_map(|c| c.deleted_web_session_ids.clone()).collect::<Vec<_>>()).unwrap_or_default())));
 
     if key_for_load.provider_id.is_hark() {
       builder = builder
