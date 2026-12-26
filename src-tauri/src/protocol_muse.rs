@@ -211,6 +211,7 @@ pub struct MuseAccountStatus {
   pub quota_percent: Option<u8>,
   pub quota_detail: Option<QuotaDetail>,
   pub avatar_url: Option<String>,
+  pub avatar_diag: Option<String>,
 }
 
 // FORK: find an avatar URL anywhere in an account payload.
@@ -857,6 +858,7 @@ pub async fn fetch_account_status(
       quota_percent: None,
       quota_detail: None,
       avatar_url: None,
+      avatar_diag: None,
     });
   };
   let action_id = MUSE_SUB_ACTION_ID
@@ -900,6 +902,7 @@ pub async fn fetch_account_status(
   };
   // FORK: avatar from auth/check payload, falling back to homepage scan.
   let mut avatar_url: Option<String> = None;
+  let mut avatar_diag = String::new();
   if let Ok(resp) = client
     .post(format!("{MUSE_ORIGIN}/api/auth/check"))
     .headers(muse_headers(cookie_header))
@@ -910,12 +913,16 @@ pub async fn fetch_account_status(
     if let Ok(text) = resp.text().await {
       if let Ok(v) = serde_json::from_str::<Value>(&text) {
         avatar_url = find_avatar_url(&v, 0);
+        if let Some(obj) = v.as_object() {
+          avatar_diag = format!("auth字段:{}", obj.keys().cloned().collect::<Vec<_>>().join(","));
+        }
       }
     }
   }
   if avatar_url.is_none() {
     if let Some(html) = fetch_muse_home_html(&client, cookie_header).await {
       avatar_url = scan_html_avatar_url(&html);
+      avatar_diag = format!("{avatar_diag} 首页{}KB 头像{}", html.len() / 1024, if avatar_url.is_some() { "有" } else { "无" });
     }
   }
   ProtocolOutcome::Ok(MuseAccountStatus {
@@ -923,6 +930,7 @@ pub async fn fetch_account_status(
     quota_percent,
     quota_detail,
     avatar_url,
+    avatar_diag: if avatar_diag.is_empty() { None } else { Some(avatar_diag) },
   })
 }
 

@@ -1082,6 +1082,7 @@ impl SessionManager {
       }
       match outcome {
         crate::protocol_client::ProtocolOutcome::Ok(st) => {
+          let avatar_diag = st.avatar_diag.clone();
           let _ = self
             .apply_detected_metadata(
               app,
@@ -1100,7 +1101,10 @@ impl SessionManager {
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
           if emit_notice {
-            locked.notice = Some("已同步 Muse 轻量协议状态与额度".to_string());
+            locked.notice = Some(match avatar_diag {
+              Some(d) => format!("已同步额度 · 头像诊断 {d}"),
+              None => "已同步 Muse 轻量协议状态与额度".to_string(),
+            });
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
