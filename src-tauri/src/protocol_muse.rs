@@ -8802,6 +8802,9 @@ pub async fn delete_side_chat_session(
     ("DELETE".into(), "/api/session/delete".into(), serde_json::json!({"session_id":session_id}).to_string()),
     ("POST".into(), "/api/session/delete".into(), serde_json::json!({"params":{"session_id":session_id}}).to_string()),
     ("POST".into(), "/session/delete".into(), serde_json::json!({"session_id":session_id,"confirm":true}).to_string()),
+    ("POST".into(), "/api/session/delete".into(), serde_json::json!({"session_ids":[session_id]}).to_string()),
+    ("POST".into(), "/api/session/archive".into(), serde_json::json!({"session_id":session_id}).to_string()),
+    ("POST".into(), "/session/archive".into(), serde_json::json!({"session_id":session_id,"archived":true}).to_string()),
   ];
   let mut diag = Vec::new();
   for (i,(method,path,body)) in attempts.iter().enumerate() {
