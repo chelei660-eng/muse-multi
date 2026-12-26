@@ -9773,7 +9773,7 @@ function drawImageSteppedSquare(
   return canvas;
 }
 
-function processMuseCutoutAvatarAsync(rawUrl: string): void {
+function _processMuseCutoutAvatarAsync(rawUrl: string): void {
   if (cutoutAvatarCache.has(rawUrl) || cutoutAvatarPending.has(rawUrl)) return;
   cutoutAvatarPending.add(rawUrl);
   const img = new Image();
@@ -9946,6 +9946,8 @@ function resolveAccountAvatarUrl(
 ): string | undefined {
   if (acc?.avatarUrl) {
     // FORK: no cutout matting (hair fringe); use original image.
+    void isApngDataUrl;
+    void _processMuseCutoutAvatarAsync;
     return acc.avatarUrl;
   }
   if (acc?.providerId === "dot") return "/logos/dot.png";
