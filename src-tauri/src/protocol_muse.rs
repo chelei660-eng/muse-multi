@@ -8513,11 +8513,13 @@ pub struct WebSideChat {
   pub title: String,
   pub updated_at_ms: u64,
   pub messages: Vec<(String, String, u64)>,
+  pub unchanged: bool,
 }
 
 pub async fn fetch_web_side_chats(
   proxy_url: Option<&url::Url>,
   cookie_header: &str,
+  known: &std::collections::HashMap<String, (String, u64)>,
 ) -> Result<Vec<WebSideChat>, String> {
   if cookie_header.trim().is_empty() {
     return Err("缺少 Muse 登录 Cookie".to_string());
@@ -8564,6 +8566,14 @@ pub async fn fetch_web_side_chats(
       .iter()
       .find_map(|k| row.get(k).and_then(|v| v.as_u64()))
       .unwrap_or(0);
+    if updated > 0 {
+      if let Some((known_title, known_updated)) = known.get(&sid) {
+        if *known_updated == updated && known_title == &title {
+          out.push(WebSideChat { session_id: sid, title, updated_at_ms: updated, messages: Vec::new(), unchanged: true });
+          continue;
+        }
+      }
+    }
     let path = muse_history_path_with_limit(Some(&sid), 200);
     let Ok((hst, hval)) = conn.unary_json(SERVICE_DAEMON, "GET", &path, &[], Duration::from_secs(15)).await else {
       continue;
@@ -8597,7 +8607,7 @@ pub async fn fetch_web_side_chats(
     if messages.is_empty() {
       continue;
     }
-    out.push(WebSideChat { session_id: sid, title, updated_at_ms: updated, messages });
+    out.push(WebSideChat { session_id: sid, title, updated_at_ms: updated, messages, unchanged: false });
   }
   Ok(out)
 }

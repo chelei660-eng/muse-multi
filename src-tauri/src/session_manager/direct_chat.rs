@@ -5532,7 +5532,16 @@ impl SessionManager {
         .find(|a| a.provider_id.is_muse() && a.uuid == uuid)
         .and_then(|a| SessionManager::resolve_account_effective_proxy(&locked.store, a).ok().flatten())
     };
-    let chats = crate::protocol_muse::fetch_web_side_chats(proxy.as_ref(), &cookie).await?;
+    let known: std::collections::HashMap<String, (String, u64)> = {
+      let locked = self.inner.lock().await;
+      locked.store.cue_direct_chats.iter()
+        .find(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid)
+        .map(|c| c.archived_topics.iter()
+          .filter_map(|x| x.id.strip_prefix("web-").map(|sid| (sid.to_string(), (x.title.clone(), x.updated_at_ms))))
+          .collect())
+        .unwrap_or_default()
+    };
+    let chats = crate::protocol_muse::fetch_web_side_chats(proxy.as_ref(), &cookie, &known).await?;
     let snap = {
       let mut locked = self.inner.lock().await;
       if !locked.store.cue_direct_chats.iter().any(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid) {
@@ -5554,6 +5563,9 @@ impl SessionManager {
       let live_web_ids: std::collections::HashSet<String> =
         chats.iter().map(|w| format!("web-{}", w.session_id)).collect();
       for web in chats {
+        if web.unchanged {
+          continue;
+        }
         let topic_id = format!("web-{}", web.session_id);
         if chat.active_topic_id.as_deref() == Some(topic_id.as_str()) {
           continue;
