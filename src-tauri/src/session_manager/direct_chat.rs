@@ -5588,13 +5588,13 @@ impl SessionManager {
       {
         let sentinel = chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"));
         let matches_web = chats.iter().any(|w| w.messages.iter().any(|(r, c, _)| r == "user" && chat.messages.iter().any(|m| m.role == "user" && m.content.trim() == c.trim())));
-        if sentinel && chat.active_topic_title.as_deref() == Some("新旁聊") && chat.messages.len() > 10 && !matches_web {
+        if sentinel && chat.messages.len() > 10 && !matches_web {
           chat.thread_url = None;
           chat.active_topic_title = Some("主聊天".to_string());
         }
         for topic in chat.archived_topics.iter_mut() {
           let tsentinel = topic.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"));
-          if tsentinel && topic.title == "新旁聊" && topic.messages.len() > 10 {
+          if tsentinel && topic.messages.len() > 10 {
             topic.thread_url = None;
             topic.title = "主聊天".to_string();
           }
