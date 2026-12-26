@@ -4388,7 +4388,7 @@ function renderDesktopNoticeToast(state: ManagerSnapshot): string {
   const text = tBackend(rawText);
   const isErr = /失败|错误|异常|拒绝|无法|失效|超时|failed|error|denied|invalid|expired|timeout|forbidden/i.test(rawText);
   return `
-    <div id="wx-top-toast" class="wx-top-toast ${isErr ? "is-error" : "is-info"}" role="status" aria-live="polite">
+    <div id="wx-top-toast" class="wx-top-toast ${isErr ? "is-error" : "is-info"}${rawText.includes("已开启新旁聊") ? " under-avatar" : ""}" role="status" aria-live="polite">
       <span class="wx-top-toast-dot" aria-hidden="true"></span>
       <span class="wx-top-toast-text" title="${escapeHtml(text)}">${escapeHtml(text)}</span>
       <button id="dismiss-notice-btn" class="wx-top-toast-close" type="button" title="${tHtml("关闭提示")}" aria-label="${tHtml("关闭提示")}">×</button>
@@ -18268,7 +18268,9 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
   let prevDirectMsgMs: number | null = null;
   const msgsHtml =
     allMessages.length === 0
-      ? `
+      ? cfg.providerId === "muse"
+        ? ""
+        : `
         <div class="group-empty-chat">
           <div class="group-empty-title">${escapeHtml(cfg.emptyTitle)}</div>
           <div class="group-empty-desc">${escapeHtml(cfg.emptyDesc)}</div>

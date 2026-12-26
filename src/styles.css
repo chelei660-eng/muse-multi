@@ -19149,3 +19149,6 @@ html[data-theme="dark"] .pool-warn-hint {
 /* FORK quota bar fill = used percent */
 .wx-quota-bar { position: relative; }
 .wx-quota-bar > i { position: absolute; left: 0; top: 0; bottom: 0; }
+
+/* FORK new-side-chat toast under avatar */
+.wx-top-toast.under-avatar { left: auto !important; right: 6px !important; top: calc(env(safe-area-inset-top, 0px) + 108px) !important; transform: none !important; max-width: 46vw; }
