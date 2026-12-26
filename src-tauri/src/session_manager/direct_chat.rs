@@ -1023,6 +1023,15 @@ impl SessionManager {
               st.quota_detail,
             )
             .await;
+          if avatar_idle_video.is_some() || avatar_working_video.is_some() {
+            let mut locked = self.inner.lock().await;
+            if let Some(acc) = locked.store.accounts.iter_mut().find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid) {
+              if avatar_idle_video.is_some() { acc.avatar_idle_video = avatar_idle_video; }
+              if avatar_working_video.is_some() { acc.avatar_working_video = avatar_working_video; }
+            }
+            let _ = locked.persist_metadata();
+            drop(locked);
+          }
           #[cfg(target_os = "macos")]
           self.refresh_account_cookie_expiry(app, key.clone(), emit_notice).await;
           let mut locked = self.inner.lock().await;
@@ -1083,6 +1092,8 @@ impl SessionManager {
       match outcome {
         crate::protocol_client::ProtocolOutcome::Ok(st) => {
           let avatar_diag = st.avatar_diag.clone();
+          let avatar_idle_video = st.avatar_idle_video.clone();
+          let avatar_working_video = st.avatar_working_video.clone();
           let _ = self
             .apply_detected_metadata(
               app,

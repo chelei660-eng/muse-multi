@@ -5782,7 +5782,7 @@ impl SessionManager {
       if clean_av.starts_with("data:image/")
         && !clean_av.starts_with("data:image/svg+xml")
         && clean_av.len() >= 400
-        && clean_av.len() < 480_000
+        && clean_av.len() < 2_600_000
       {
         let existing_rich = target
           .avatar_url

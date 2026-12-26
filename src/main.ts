@@ -17834,6 +17834,7 @@ type DirectShellConfig = {
   uuid: string;
   displayName: string;
   avatarHtml: string;
+  avatarVideoHtml?: (busy: boolean) => string;
   badgeHtml: string;
   subHtml: string;
   presenceDotHtml?: string;
@@ -18492,7 +18493,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
             ${cfg.quotaPillHtml ? `<div class="cue-direct-sub">${cfg.quotaPillHtml}</div>` : cfg.subHtml ? `<div class="cue-direct-sub">${cfg.subHtml}</div>` : ""}
           </div>
         </div>
-        ${cfg.providerId === "muse" && cfg.avatarHtml ? `<div class="cue-live-avatar">${cfg.avatarHtml}<span>${hasBusyMsg ? tHtml("思考中") : tHtml("空闲")}</span></div>` : ""}
+        ${cfg.providerId === "muse" && cfg.avatarHtml ? `<div class="cue-live-avatar">${cfg.avatarVideoHtml ? cfg.avatarVideoHtml(hasBusyMsg) : cfg.avatarHtml}<span>${hasBusyMsg ? tHtml("思考中") : tHtml("空闲")}</span></div>` : ""}
         <div class="group-header-actions cue-direct-actions wx-mob-hdr-ops">
           <button id="direct-search-toggle-btn" class="wx-hdr-btn icon-only ${directSearchOpen ? "active" : ""}" type="button" title="${tHtml("搜索当前对话")}">${ICON_SEARCH}</button>
           ${`<div class="direct-topics-wrap"><button id="direct-topics-toggle-btn" class="wx-hdr-btn ${directTopicsOpen ? "active" : ""}" type="button" title="${tHtml("归档旧聊天")}">${tHtml("归档({0})", archivedTopics.length)}</button>${topicsPopoverHtml}</div>`}
@@ -18868,6 +18869,10 @@ function renderNativeDirectStageCard(
       uuid: acc.uuid,
       displayName: localizeAccountAlias(acc.alias),
       avatarHtml: headerAvatar,
+      avatarVideoHtml: (busy: boolean) => {
+        const vid = busy ? acc.avatarWorkingVideo : acc.avatarIdleVideo;
+        return vid ? `<video src="${escapeHtml(vid)}" autoplay loop muted playsinline></video>` : headerAvatar;
+      },
       badgeHtml: authBadge,
       subHtml,
       presenceDotHtml,

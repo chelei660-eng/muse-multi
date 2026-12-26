@@ -212,6 +212,8 @@ pub struct MuseAccountStatus {
   pub quota_detail: Option<QuotaDetail>,
   pub avatar_url: Option<String>,
   pub avatar_diag: Option<String>,
+  pub avatar_idle_video: Option<String>,
+  pub avatar_working_video: Option<String>,
 }
 
 // FORK: find an avatar URL anywhere in an account payload.
@@ -862,6 +864,8 @@ pub async fn fetch_account_status(
       quota_detail: None,
       avatar_url: None,
       avatar_diag: None,
+      avatar_idle_video: None,
+      avatar_working_video: None,
     });
   };
   let action_id = MUSE_SUB_ACTION_ID
@@ -906,6 +910,8 @@ pub async fn fetch_account_status(
   // FORK: avatar from auth/check payload, falling back to homepage scan.
   let mut avatar_url: Option<String> = None;
   let mut avatar_diag = String::new();
+  let mut avatar_idle_video: Option<String> = None;
+  let mut avatar_working_video: Option<String> = None;
   if let Ok(resp) = client
     .post(format!("{MUSE_ORIGIN}/api/auth/check"))
     .headers(muse_headers(cookie_header))
@@ -967,6 +973,8 @@ pub async fn fetch_account_status(
             if let Some(path) = variants.get(state).and_then(|v| v.as_str()) {
               if let Some((bytes, _)) = conn.fetch_daemon_file_bytes(path, 8 * 1024 * 1024, false).await {
                 diag = format!("{diag} {state}视频{}KB", bytes.len() / 1024);
+                let uri = format!("data:video/mp4;base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes));
+                if state == "idle" { avatar_idle_video = Some(uri); } else { avatar_working_video = Some(uri); }
               } else {
                 diag = format!("{diag} {state}视频拉取失败");
               }
@@ -989,6 +997,8 @@ pub async fn fetch_account_status(
     quota_detail,
     avatar_url,
     avatar_diag: if avatar_diag.is_empty() { None } else { Some(avatar_diag) },
+    avatar_idle_video,
+    avatar_working_video,
   })
 }
 

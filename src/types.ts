@@ -463,6 +463,8 @@ export interface AccountRecord {
   proxySessionNonce?: string | null;
   timezone: string | null;
   avatarUrl: string | null;
+  avatarIdleVideo?: string | null;
+  avatarWorkingVideo?: string | null;
   quotaText: string | null;
   quotaPercent: number | null;
   quotaDetail: QuotaDetail | null;

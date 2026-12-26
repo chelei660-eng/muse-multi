@@ -327,6 +327,8 @@ impl SessionManager {
         proxy_session_nonce: None,
         timezone,
         avatar_url: None,
+        avatar_idle_video: None,
+        avatar_working_video: None,
         quota_text: None,
         quota_percent: None,
         quota_detail: None,
