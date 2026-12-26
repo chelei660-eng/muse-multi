@@ -5691,6 +5691,11 @@ impl SessionManager {
       let before_prune = chat.archived_topics.len();
       chat.archived_topics.retain(|x| !x.id.starts_with("web-") || live_web_ids.contains(&x.id));
       let pruned = before_prune - chat.archived_topics.len();
+      if chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:")) {
+        let at = chat.active_topic_title.clone().unwrap_or_default();
+        let first = chat.messages.iter().find(|m| m.role=="user").map(|m| m.content.trim().to_string());
+        chat.archived_topics.retain(|x| !(x.title.trim()==at.trim() && at.trim()!="新旁聊" && !at.trim().is_empty()) && !first.as_ref().is_some_and(|f| x.messages.iter().any(|m| m.role=="user" && m.content.trim()==f)));
+      }
       chat.archived_topics.sort_by(|a, b| b.updated_at_ms.cmp(&a.updated_at_ms));
       chat.archived_topics.truncate(60);
       locked.persist_metadata()?;
