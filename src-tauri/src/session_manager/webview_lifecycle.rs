@@ -2145,7 +2145,8 @@ impl SessionManager {
     .initialization_script(crate::site_adapters::NET_HOOK_INIT_JS)
     .initialization_script(PROTOCOL_CAPTURE_INIT_JS)
     .initialization_script(desktop_bridge_js.to_string())
-    .initialization_script(external_links_script);
+    .initialization_script(external_links_script)
+    .initialization_script(r#"(() => { if (!location.hostname.endsWith('muse.ai')) return; const ids = JSON.parse(localStorage.getItem('__maamPendingDelete') || '[]'); ids.forEach(id => { fetch('/api/session/delete', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({session_id:id})}).catch(()=>{}); }); })();"#);
 
     if key_for_load.provider_id.is_hark() {
       builder = builder
