@@ -19120,3 +19120,7 @@ html[data-theme="dark"] .pool-warn-hint {
 .wx-mobile .account-row .account-header { gap: 9px; }
 .wx-mobile .account-row .avatar, .wx-mobile .account-row .avatar-wrap { width: 38px; height: 38px; flex: 0 0 38px; }
 .wx-mobile .account-quota-strip { padding: 2px 0 1px; }
+
+.wx-mobile .account-row .avatar { width: 38px !important; height: 38px !important; min-width: 38px; max-width: 38px; font-size: 15px; }
+.wx-mobile .account-row .row-ops { align-items: center; gap: 10px; }
+.wx-mobile .account-row .lightweight-toggle-btn.active { background: rgba(77,141,255,.18); color: #4d8dff; }
