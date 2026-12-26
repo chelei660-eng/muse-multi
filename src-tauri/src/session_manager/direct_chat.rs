@@ -5822,14 +5822,37 @@ impl SessionManager {
   }
 
   pub async fn delete_direct_chat_topic(
-    &self,
+    self: &Arc<Self>,
     app: &AppHandle,
     raw_provider: &str,
     raw_uuid: &str,
     topic_id: &str,
+    clear_memory: bool,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
     let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    if clear_memory && provider_id.is_muse() && topic_id != "__current__" {
+      let (proxy_url, sid) = {
+        let locked = self.inner.lock().await;
+        let acc = locked.store.accounts.iter().find(|a| a.provider_id.is_muse() && a.uuid == uuid).cloned();
+        let sid = topic_id.strip_prefix("web-").map(str::to_string).or_else(|| {
+          locked.store.cue_direct_chats.iter()
+            .find(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid)
+            .and_then(|c| c.archived_topics.iter().find(|x| x.id == topic_id))
+            .and_then(|x| x.thread_url.clone())
+            .and_then(|u| u.strip_prefix("muse-sidechat:id:").map(str::to_string))
+        });
+        let proxy = acc.as_ref().and_then(|a| Self::resolve_account_effective_proxy(&locked.store, a).ok().flatten());
+        (proxy, sid)
+      };
+      if let Some(sid) = sid {
+        let key = AccountKey { provider_id: ProviderId::muse(), uuid: uuid.clone() };
+        let cookie = self.read_protocol_cookie_header_for_key(app, &key).await.unwrap_or_default();
+        if !cookie.trim().is_empty() {
+          let _ = self.send_muse_side_chat_with_tracking(&key, &format!("id:{sid}"), proxy_url.as_ref(), &cookie, "/clear 删除这个旁聊的聊天记忆，不写入长期记忆", &[], None, None).await;
+        }
+      }
+    }
     let snap = {
       let mut locked = self.inner.lock().await;
       if let Some(chat) = locked.store.cue_direct_chats.iter_mut().find(|c| {

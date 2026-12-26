@@ -758,6 +758,13 @@ type ModalMode =
       saving?: boolean;
     }
   | {
+      kind: "delete-topic";
+      uuid: string;
+      topicId: string;
+      title: string;
+      saving?: boolean;
+    }
+  | {
       kind: "rename-topic";
       uuid: string;
       topicId: string;
@@ -11034,6 +11041,7 @@ async function setModal(
       next.kind === "media-preview" ||
       next.kind === "prompt-templates" ||
       next.kind === "rename-topic" ||
+      next.kind === "delete-topic" ||
       next.kind === "note-picker" ||
       next.kind === "note-editor";
     if (isParentModal && isChildModal) {
@@ -15639,6 +15647,23 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             <button id="modal-cancel-btn" class="btn" type="button" ${saving ? "disabled" : ""}>${tHtml("取消")}</button>
             <button id="note-save-btn" class="btn primary" type="button" ${saving ? "disabled" : ""}>${saving ? t("保存中...") : t("保存笔记")}</button>
           </div>
+        </div>
+      </div>
+    `;
+  }
+  if (modal.kind === "delete-topic") {
+    const dModal = modal;
+    return `
+      <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
+        <div class="modal-card group-knowledge-modal-card">
+          <div class="modal-title">${tHtml("删除这个旁聊？")}</div>
+          <div class="modal-hint">${escapeHtml(dModal.title)}</div>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+            <button id="delete-topic-clear-btn" class="btn danger" type="button" ${dModal.saving ? "disabled" : ""}>${dModal.saving ? t("处理中...") : t("清记忆并删除")}</button>
+            <button id="delete-topic-direct-btn" class="btn danger-outline" type="button" ${dModal.saving ? "disabled" : ""}>${tHtml("直接删除")}</button>
+            <button id="modal-cancel-btn" class="btn" type="button">${tHtml("取消")}</button>
+          </div>
+          <div class="modal-hint" style="text-align:center;margin-top:10px">${tHtml("清记忆会先发 /clear，等确认后再删")}</div>
         </div>
       </div>
     `;
@@ -29632,6 +29657,12 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         ev.stopPropagation();
         const topicId = btn.dataset.deleteTopicId;
         if (!topicId) return;
+        if (activeDirectPid === "muse" && topicId !== "__current__") {
+          directTopicsOpen = false;
+          const title = btn.closest(".direct-topic-item")?.querySelector(".direct-topic-title")?.textContent?.trim() ?? "";
+          void setModal({ kind: "delete-topic", uuid: activeCueUuid, topicId, title });
+          return;
+        }
         void runCueStageAction(async () => {
           snapshot = await invoke<ManagerSnapshot>("delete_direct_chat_topic", {
             providerId: activeDirectPid,
@@ -33992,6 +34023,23 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   document.querySelector("#group-template-btn")?.addEventListener("click", () => {
     void openPromptTemplatesModal();
   });
+  const bindDeleteTopicBtn = (sel: string, clearMemory: boolean) => {
+    document.querySelector(sel)?.addEventListener("click", async () => {
+      if (modal.kind !== "delete-topic" || modal.saving) return;
+      modal.saving = true;
+      render();
+      try {
+        snapshot = await invoke<ManagerSnapshot>("delete_direct_chat_topic", { providerId: "muse", uuid: modal.uuid, topicId: modal.topicId, clearMemory });
+        await closeCurrentModal();
+      } catch (err) {
+        if (modal.kind === "delete-topic") modal.saving = false;
+        if (snapshot) snapshot.notice = String(err);
+        render();
+      }
+    });
+  };
+  bindDeleteTopicBtn("#delete-topic-clear-btn", true);
+  bindDeleteTopicBtn("#delete-topic-direct-btn", false);
   document.querySelector("#rename-topic-save-btn")?.addEventListener("click", async () => {
     if (modal.kind !== "rename-topic" || modal.saving) return;
     const input = document.querySelector<HTMLInputElement>("#rename-topic-input");

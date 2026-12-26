@@ -1928,12 +1928,13 @@ async fn delete_direct_chat_topic(
   provider_id: String,
   uuid: String,
   topic_id: String,
+  clear_memory: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
     return Err("仅账号管理页可以删除历史话题".to_string());
   }
   mgr
-    .delete_direct_chat_topic(&app, &provider_id, &uuid, &topic_id)
+    .delete_direct_chat_topic(&app, &provider_id, &uuid, &topic_id, clear_memory.unwrap_or(false))
     .await
 }
 
