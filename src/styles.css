@@ -19134,3 +19134,6 @@ html[data-theme="dark"] .pool-warn-hint {
 .cue-live-avatar { position: absolute; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 6px); width: 64px; text-align: center; z-index: 5; }
 .cue-live-avatar img { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; display: block; }
 .cue-live-avatar span { font-size: 10.5px; color: var(--wx-text-muted, #8b94a9); }
+
+/* FORK toast wrap for diagnostics */
+.wx-toast, .toast, .notice-toast { white-space: normal !important; height: auto !important; max-height: 40vh; overflow-y: auto; }

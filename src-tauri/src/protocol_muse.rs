@@ -932,6 +932,28 @@ pub async fn fetch_account_status(
     }
   }
   if avatar_url.is_none() {
+    // FORK probe: profile-like endpoints over the noise channel.
+    if let ProtocolOutcome::Ok(mut conn) = connect_muse_noise(&client, proxy_url, cookie_header).await {
+      let mut probe: Vec<String> = Vec::new();
+      for path in ["/api/session/list", "/api/profile", "/profile", "/api/account", "/api/identity", "/identity", "/api/me", "/api/avatar"] {
+        match conn.unary_json(SERVICE_DAEMON, "GET", path, &[], Duration::from_secs(10)).await {
+          Ok((st, val)) => {
+            if let Some(found) = find_avatar_url(&val, 0) {
+              probe.push(format!("{path}:{st}:头像!"));
+              if avatar_url.is_none() { avatar_url = Some(found); }
+            } else {
+              let keys = val.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default();
+              probe.push(format!("{path}:{st}:[{keys}]"));
+            }
+          }
+          Err(e) => probe.push(format!("{path}:ERR")),
+        }
+        if avatar_url.is_some() { break; }
+      }
+      avatar_diag = format!("{} | {}", avatar_diag, probe.join(" "));
+    }
+  }
+  if avatar_url.is_none() {
     if let Some(html) = fetch_muse_home_html(&client, cookie_header).await {
       avatar_url = scan_html_avatar_url(&html);
       avatar_diag = format!("{avatar_diag} 首页{}KB 头像{}", html.len() / 1024, if avatar_url.is_some() { "有" } else { "无" });
