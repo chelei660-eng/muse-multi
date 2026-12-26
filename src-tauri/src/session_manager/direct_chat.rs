@@ -5693,7 +5693,8 @@ impl SessionManager {
       if chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:")) {
         let at = chat.active_topic_title.clone().unwrap_or_default();
         let first = chat.messages.iter().find(|m| m.role=="user").map(|m| m.content.trim().to_string());
-        chat.archived_topics.retain(|x| !(x.title.trim()==at.trim() && at.trim()!="新旁聊" && !at.trim().is_empty()) && !first.as_ref().is_some_and(|f| x.messages.iter().any(|m| m.role=="user" && m.content.trim()==f)));
+        let cnt = chat.messages.len();
+        chat.archived_topics.retain(|x| !(x.title.trim()==at.trim() && at.trim()!="新旁聊" && !at.trim().is_empty()) && !first.as_ref().is_some_and(|f| x.messages.iter().any(|m| m.role=="user" && m.content.trim()==f)) && !(cnt>0 && x.messages.len()==cnt && x.updated_at_ms > now_ms().saturating_sub(600_000)));
       }
       chat.archived_topics.sort_by(|a, b| b.updated_at_ms.cmp(&a.updated_at_ms));
       chat.archived_topics.truncate(60);
