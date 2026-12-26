@@ -5509,7 +5509,7 @@ impl SessionManager {
       }) {
         Self::archive_current_direct_topic(chat);
         chat.active_topic_id = Some(format!("topic-{}", Uuid::new_v4().simple()));
-        chat.active_topic_title = None;
+        chat.active_topic_title = if provider_id.is_muse() { Some("新旁聊".to_string()) } else { None };
         // FORK: muse "new conversation" opens a fresh side chat.
         chat.thread_url = if provider_id.is_muse() {
           Some(format!("muse-sidechat:Muse多开旁聊 {}", &Uuid::new_v4().simple().to_string()[..8]))
@@ -5527,7 +5527,11 @@ impl SessionManager {
       }
       locked.persist_metadata()?;
       self.mark_store_dirty();
-      locked.notice = Some(format!("已归档并开启新的 {} 对话", display_label));
+      locked.notice = Some(if provider_id.is_muse() {
+        "已开启新旁聊".to_string()
+      } else {
+        format!("已归档并开启新的 {} 对话", display_label)
+      });
       Self::snapshot_from_locked(&locked)
     };
     self.emit_snapshot(app, &snap);
