@@ -5592,11 +5592,18 @@ impl SessionManager {
       let live_web_ids: std::collections::HashSet<String> =
         chats.iter().map(|w| format!("web-{}", w.session_id)).collect();
       for web in chats {
-        if web.unchanged {
+        let topic_id = format!("web-{}", web.session_id);
+        // FORK: active side-chat title follows web auto title.
+        if chat.thread_url.as_deref() == Some(format!("muse-sidechat:id:{}", web.session_id).as_str())
+          || chat.active_topic_id.as_deref() == Some(topic_id.as_str())
+        {
+          if !web.title.trim().is_empty() {
+            chat.active_topic_title = Some(web.title.clone());
+          }
+          chat.archived_topics.retain(|x| x.id != topic_id);
           continue;
         }
-        let topic_id = format!("web-{}", web.session_id);
-        if chat.active_topic_id.as_deref() == Some(topic_id.as_str()) {
+        if web.unchanged {
           continue;
         }
         let messages = web.messages.iter().enumerate().map(|(i, (role, content, ts))| GroupChatMessage {
