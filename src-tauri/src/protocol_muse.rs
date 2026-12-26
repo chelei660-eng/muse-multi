@@ -8805,9 +8805,9 @@ pub async fn delete_side_chat_session(
   ];
   let mut diag = Vec::new();
   for (i, body) in bodies.iter().enumerate() {
-    for path in ["/session/delete", "/session/archive"] {
+    for path in ["/api/session/delete"] {
       match conn.unary_json(SERVICE_DAEMON, "POST", path, body.as_bytes(), Duration::from_secs(10)).await {
-        Ok((st, resp)) => { diag.push(format!("{path}#{i}:{st}")); if (200..300).contains(&st) { return Ok(()); } if i==0 && path=="/session/delete" { diag.push(resp.to_string().chars().take(120).collect()); } }
+        Ok((st, resp)) => { diag.push(format!("{path}#{i}:{st}")); if (200..300).contains(&st) { return Ok(()); } if i==0 && path=="/api/session/delete" { diag.push(resp.to_string().chars().take(120).collect()); } }
         Err(_) => diag.push(format!("{path}#{i}:err")),
       }
     }
