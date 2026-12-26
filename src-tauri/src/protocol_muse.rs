@@ -8796,20 +8796,18 @@ pub async fn delete_side_chat_session(
     ProtocolOutcome::FallbackWebView(m) => return Err(m),
     ProtocolOutcome::NeedsApproval { .. } => return Err("需要授权确认".to_string()),
   };
-  let bodies = [
-    serde_json::json!({ "session_id": session_id }).to_string(),
-    serde_json::json!({ "id": session_id }).to_string(),
-    serde_json::json!({ "sessionId": session_id }).to_string(),
-    serde_json::json!({ "chat_id": session_id }).to_string(),
-    serde_json::json!({ "session": session_id }).to_string(),
+  let attempts: Vec<(String,String,String)> = vec![
+    ("POST".into(), "/api/session/delete".into(), serde_json::json!({"session_id":session_id,"path":"/api/session/delete"}).to_string()),
+    ("POST".into(), format!("/api/session/delete?session_id={session_id}"), "{}".into()),
+    ("DELETE".into(), "/api/session/delete".into(), serde_json::json!({"session_id":session_id}).to_string()),
+    ("POST".into(), "/api/session/delete".into(), serde_json::json!({"params":{"session_id":session_id}}).to_string()),
+    ("POST".into(), "/session/delete".into(), serde_json::json!({"session_id":session_id,"confirm":true}).to_string()),
   ];
   let mut diag = Vec::new();
-  for (i, body) in bodies.iter().enumerate() {
-    for path in ["/api/session/delete"] {
-      match conn.unary_json(SERVICE_DAEMON, "POST", path, body.as_bytes(), Duration::from_secs(10)).await {
-        Ok((st, resp)) => { diag.push(format!("{path}#{i}:{st}")); if (200..300).contains(&st) { return Ok(()); } if i==0 && path=="/api/session/delete" { diag.push(resp.to_string().chars().take(400).collect()); } }
-        Err(_) => diag.push(format!("{path}#{i}:err")),
-      }
+  for (i,(method,path,body)) in attempts.iter().enumerate() {
+    match conn.unary_json(SERVICE_DAEMON, method, path, body.as_bytes(), Duration::from_secs(10)).await {
+      Ok((st, resp)) => { diag.push(format!("#{i}:{st} {}", resp.to_string().chars().take(200).collect::<String>())); if (200..300).contains(&st) { return Ok(()); } }
+      Err(_) => diag.push(format!("#{i}:err")),
     }
   }
   Err(diag.join(" "))
