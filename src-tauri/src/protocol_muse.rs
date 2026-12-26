@@ -932,38 +932,49 @@ pub async fn fetch_account_status(
     }
   }
   if avatar_url.is_none() {
-    // FORK probe: profile-like endpoints over the noise channel.
+    // FORK: identity carries avatar workspace paths (image + video variants).
     if let ProtocolOutcome::Ok(mut conn) = connect_muse_noise(&client, proxy_url, cookie_header).await {
-      let mut probe: Vec<String> = Vec::new();
-      for path in ["/api/identity"] {
-        match conn.unary_json(SERVICE_DAEMON, "GET", path, &[], Duration::from_secs(10)).await {
-          Ok((st, val)) => {
-            if let Some(found) = find_avatar_url(&val, 0) {
-              probe.push(format!("{path}:{st}:头像!"));
-              if avatar_url.is_none() { avatar_url = Some(found); }
-            } else {
-              fn dump(v: &Value, depth: usize, out: &mut Vec<String>) {
-                if depth > 4 || out.len() > 60 { return; }
-                match v {
-                  Value::Object(m) => { for (k, val) in m { match val {
-                    Value::Object(_) | Value::Array(_) => { out.push(format!("{k}:")); dump(val, depth + 1, out); }
-                    Value::String(s) => out.push(format!("{k}={}", &s.chars().take(60).collect::<String>())),
-                    _ => out.push(k.clone()),
-                  } } }
-                  Value::Array(a) => { for i in a.iter().take(3) { dump(i, depth + 1, out); } }
-                  _ => {}
-                }
+      if let Ok((st, val)) = conn.unary_json(SERVICE_DAEMON, "GET", "/api/identity", &[], Duration::from_secs(10)).await {
+        fn find_key<'a>(v: &'a Value, key: &str, depth: usize) -> Option<&'a Value> {
+          if depth > 6 { return None; }
+          match v {
+            Value::Object(m) => {
+              if let Some(found) = m.get(key) { return Some(found); }
+              m.values().find_map(|x| find_key(x, key, depth + 1))
+            }
+            Value::Array(a) => a.iter().find_map(|x| find_key(x, key, depth + 1)),
+            _ => None,
+          }
+        }
+        let img_path = find_key(&val, "darkmode_image_path", 0)
+          .or_else(|| find_key(&val, "image_path", 0))
+          .and_then(|v| v.as_str())
+          .map(|s| s.to_string());
+        let mut diag = format!("identity:{st}");
+        if let Some(path) = img_path {
+          if let Some((bytes, _)) = conn.fetch_daemon_file_bytes(&path, 4 * 1024 * 1024, false).await {
+            diag = format!("{diag} 图{}KB", bytes.len() / 1024);
+            avatar_url = Some(format!(
+              "data:image/webp;base64,{}",
+              base64::engine::general_purpose::STANDARD.encode(&bytes)
+            ));
+          } else {
+            diag = format!("{diag} 图拉取失败");
+          }
+        }
+        if let Some(variants) = find_key(&val, "darkmode_video_variants", 0).or_else(|| find_key(&val, "video_variants", 0)) {
+          for state in ["idle", "working"] {
+            if let Some(path) = variants.get(state).and_then(|v| v.as_str()) {
+              if let Some((bytes, _)) = conn.fetch_daemon_file_bytes(path, 8 * 1024 * 1024, false).await {
+                diag = format!("{diag} {state}视频{}KB", bytes.len() / 1024);
+              } else {
+                diag = format!("{diag} {state}视频拉取失败");
               }
-              let mut parts = Vec::new();
-              dump(&val, 0, &mut parts);
-              probe.push(format!("{path}:{st}:{}", parts.join(" ")));
             }
           }
-          Err(e) => probe.push(format!("{path}:ERR")),
         }
-        if avatar_url.is_some() { break; }
+        avatar_diag = diag;
       }
-      avatar_diag = format!("{} | {}", avatar_diag, probe.join(" "));
     }
   }
   if avatar_url.is_none() {
