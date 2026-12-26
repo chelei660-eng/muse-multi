@@ -1117,9 +1117,11 @@ impl SessionManager {
           self.refresh_account_cookie_expiry(app, key.clone(), emit_notice).await;
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
-          let _ = avatar_diag;
           if emit_notice {
-            locked.notice = None;
+            locked.notice = Some(match avatar_diag {
+              Some(d) => format!("已同步额度 · 头像诊断 {d}"),
+              None => "已同步 Muse 轻量协议状态与额度".to_string(),
+            });
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
@@ -1460,8 +1462,7 @@ impl SessionManager {
         }
         locked.pending_open_urls.remove(&key);
         if changed {
-          let _ = &alias;
-          locked.notice = None;
+          locked.notice = Some(format!("已为「{}」开启原生轻量单聊，已释放网页视图", alias));
         }
       } else {
         if provider_id.is_dot() && locked.dot_browser_waiting_uuid.as_deref() == Some(uuid.as_str()) {
@@ -5583,6 +5584,22 @@ impl SessionManager {
       let chat = locked.store.cue_direct_chats.iter_mut()
         .find(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid)
         .ok_or_else(|| "未找到直聊记录".to_string())?;
+      // FORK: correct polluted main chat carrying side-chat marker.
+      {
+        let sentinel = chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"));
+        let matches_web = chats.iter().any(|w| w.messages.iter().any(|(r, c, _)| r == "user" && chat.messages.iter().any(|m| m.role == "user" && m.content.trim() == c.trim())));
+        if sentinel && chat.active_topic_title.as_deref() == Some("新旁聊") && chat.messages.len() > 10 && !matches_web {
+          chat.thread_url = None;
+          chat.active_topic_title = Some("主聊天".to_string());
+        }
+        for topic in chat.archived_topics.iter_mut() {
+          let tsentinel = topic.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"));
+          if tsentinel && topic.title == "新旁聊" && topic.messages.len() > 10 {
+            topic.thread_url = None;
+            topic.title = "主聊天".to_string();
+          }
+        }
+      }
       let mut added = 0usize;
       let live_web_ids: std::collections::HashSet<String> =
         chats.iter().map(|w| format!("web-{}", w.session_id)).collect();
@@ -5650,8 +5667,11 @@ impl SessionManager {
       chat.archived_topics.truncate(60);
       locked.persist_metadata()?;
       self.mark_store_dirty();
-      let _ = (added, pruned);
-      locked.notice = None;
+      locked.notice = Some(if added > 0 || pruned > 0 {
+        format!("已同步网页旁聊，新增 {added} 个、移除 {pruned} 个")
+      } else {
+        "网页旁聊已是最新".to_string()
+      });
       Self::snapshot_from_locked(&locked)
     };
     self.emit_snapshot(app, &snap);
@@ -5771,8 +5791,7 @@ impl SessionManager {
       }
       locked.persist_metadata()?;
       self.mark_store_dirty();
-      let _ = &switched_title;
-      locked.notice = None;
+      locked.notice = Some(format!("已切换到话题：{}", switched_title));
       Self::snapshot_from_locked(&locked)
     };
     if provider_id.is_cue() {
