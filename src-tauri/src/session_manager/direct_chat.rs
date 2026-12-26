@@ -5584,6 +5584,15 @@ impl SessionManager {
       let chat = locked.store.cue_direct_chats.iter_mut()
         .find(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid)
         .ok_or_else(|| "未找到直聊记录".to_string())?;
+      // FORK: title 主聊天 forces main identity.
+      if chat.active_topic_title.as_deref() == Some("主聊天") {
+        chat.thread_url = None;
+      }
+      for topic in chat.archived_topics.iter_mut() {
+        if topic.title == "主聊天" {
+          topic.thread_url = None;
+        }
+      }
       // FORK: correct polluted main chat carrying side-chat marker.
       {
         let sentinel = chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"));
