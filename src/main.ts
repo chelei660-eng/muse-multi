@@ -11013,6 +11013,7 @@ async function setModal(
     const isParentModal = modal.kind === "cue-auth" || modal.kind === "notes-mobile";
     const isChildModal =
       next.kind === "media-preview" ||
+      next.kind === "prompt-templates" ||
       next.kind === "note-picker" ||
       next.kind === "note-editor";
     if (isParentModal && isChildModal) {
@@ -33879,7 +33880,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   };
 
   const openPromptTemplatesModal = async () => {
-    if (modal.kind !== "none") return;
+    if (modal.kind !== "none" && modal.kind !== "cue-auth") return;
     await setModal({
       kind: "prompt-templates",
       editingId: null,
@@ -33933,11 +33934,11 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     void openPromptTemplatesModal();
   });
   document.querySelector("#direct-note-btn")?.addEventListener("click", () => {
-    if (modal.kind !== "none") return;
+    if (modal.kind !== "none" && modal.kind !== "cue-auth") return;
     void setModal({ kind: "note-picker", target: "direct", query: "" });
   });
   document.querySelector("#group-note-btn")?.addEventListener("click", () => {
-    if (modal.kind !== "none") return;
+    if (modal.kind !== "none" && modal.kind !== "cue-auth") return;
     void setModal({ kind: "note-picker", target: "group", query: "" });
   });
   document.querySelector("#open-notes-mobile-btn")?.addEventListener("click", () => {
