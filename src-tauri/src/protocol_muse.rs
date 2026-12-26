@@ -210,6 +210,54 @@ pub struct MuseAccountStatus {
   pub quota_text: Option<String>,
   pub quota_percent: Option<u8>,
   pub quota_detail: Option<QuotaDetail>,
+  pub avatar_url: Option<String>,
+}
+
+// FORK: find an avatar URL anywhere in an account payload.
+fn find_avatar_url(v: &Value, depth: usize) -> Option<String> {
+  if depth > 6 { return None; }
+  match v {
+    Value::Object(map) => {
+      for (k, val) in map {
+        let lk = k.to_ascii_lowercase();
+        if lk.contains("avatar") || lk.contains("profile_image") || lk.contains("profile_picture") || lk == "picture" || lk == "photo_url" || lk == "image_url" {
+          if let Some(s) = val.as_str() {
+            let s = s.trim();
+            if s.starts_with("https://") || s.starts_with("http://") || s.starts_with("data:image/") {
+              return Some(s.to_string());
+            }
+          }
+          if let Some(found) = find_avatar_url(val, depth + 1) { return Some(found); }
+        }
+      }
+      for val in map.values() {
+        if let Some(found) = find_avatar_url(val, depth + 1) { return Some(found); }
+      }
+      None
+    }
+    Value::Array(items) => items.iter().find_map(|i| find_avatar_url(i, depth + 1)),
+    _ => None,
+  }
+}
+
+fn scan_html_avatar_url(html: &str) -> Option<String> {
+  for marker in ["avatar", "profile"] {
+    let lower = html.to_ascii_lowercase();
+    let mut from = 0usize;
+    while let Some(pos) = lower[from..].find(marker) {
+      let at = from + pos;
+      let start = html[..at].rfind("https://").unwrap_or(usize::MAX);
+      if start != usize::MAX && at - start < 220 {
+        let rest = &html[start..];
+        let end = rest.find(|c: char| c == '"' || c == ''' || c == ' ' || c == '<' || c == '\\').unwrap_or(rest.len());
+        let url = rest[..end].replace("\\u002F", "/").replace("\\/", "/");
+        if url.len() > 12 { return Some(url); }
+      }
+      from = at + marker.len();
+      if from >= html.len() { break; }
+    }
+  }
+  None
 }
 
 #[derive(Debug, Clone)]
@@ -808,6 +856,7 @@ pub async fn fetch_account_status(
       quota_text: None,
       quota_percent: None,
       quota_detail: None,
+      avatar_url: None,
     });
   };
   let action_id = MUSE_SUB_ACTION_ID
@@ -849,10 +898,31 @@ pub async fn fetch_account_status(
     Ok((qt, qp, qd)) => (qt, qp, Some(qd)),
     Err(e) => (Some(format!("quota-err:{e}")), None, None),
   };
+  // FORK: avatar from auth/check payload, falling back to homepage scan.
+  let mut avatar_url: Option<String> = None;
+  if let Ok(resp) = client
+    .post(format!("{MUSE_ORIGIN}/api/auth/check"))
+    .headers(muse_headers(cookie_header))
+    .json(&serde_json::json!({}))
+    .send()
+    .await
+  {
+    if let Ok(text) = resp.text().await {
+      if let Ok(v) = serde_json::from_str::<Value>(&text) {
+        avatar_url = find_avatar_url(&v, 0);
+      }
+    }
+  }
+  if avatar_url.is_none() {
+    if let Some(html) = fetch_muse_home_html(&client, cookie_header).await {
+      avatar_url = scan_html_avatar_url(&html);
+    }
+  }
   ProtocolOutcome::Ok(MuseAccountStatus {
     quota_text,
     quota_percent,
     quota_detail,
+    avatar_url,
   })
 }
 

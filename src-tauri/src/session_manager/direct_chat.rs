@@ -1089,7 +1089,7 @@ impl SessionManager {
               0,
               None,
               None,
-              None,
+              st.avatar_url,
               st.quota_text,
               st.quota_percent,
               st.quota_detail,
