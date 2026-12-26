@@ -935,15 +935,28 @@ pub async fn fetch_account_status(
     // FORK probe: profile-like endpoints over the noise channel.
     if let ProtocolOutcome::Ok(mut conn) = connect_muse_noise(&client, proxy_url, cookie_header).await {
       let mut probe: Vec<String> = Vec::new();
-      for path in ["/api/session/list", "/api/profile", "/profile", "/api/account", "/api/identity", "/identity", "/api/me", "/api/avatar"] {
+      for path in ["/api/identity"] {
         match conn.unary_json(SERVICE_DAEMON, "GET", path, &[], Duration::from_secs(10)).await {
           Ok((st, val)) => {
             if let Some(found) = find_avatar_url(&val, 0) {
               probe.push(format!("{path}:{st}:头像!"));
               if avatar_url.is_none() { avatar_url = Some(found); }
             } else {
-              let keys = val.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default();
-              probe.push(format!("{path}:{st}:[{keys}]"));
+              fn dump(v: &Value, depth: usize, out: &mut Vec<String>) {
+                if depth > 4 || out.len() > 60 { return; }
+                match v {
+                  Value::Object(m) => { for (k, val) in m { match val {
+                    Value::Object(_) | Value::Array(_) => { out.push(format!("{k}:")); dump(val, depth + 1, out); }
+                    Value::String(s) => out.push(format!("{k}={}", &s.chars().take(60).collect::<String>())),
+                    _ => out.push(k.clone()),
+                  } } }
+                  Value::Array(a) => { for i in a.iter().take(3) { dump(i, depth + 1, out); } }
+                  _ => {}
+                }
+              }
+              let mut parts = Vec::new();
+              dump(&val, 0, &mut parts);
+              probe.push(format!("{path}:{st}:{}", parts.join(" ")));
             }
           }
           Err(e) => probe.push(format!("{path}:ERR")),
