@@ -8796,12 +8796,20 @@ pub async fn delete_side_chat_session(
     ProtocolOutcome::FallbackWebView(m) => return Err(m),
     ProtocolOutcome::NeedsApproval { .. } => return Err("需要授权确认".to_string()),
   };
-  let body = serde_json::json!({ "session_id": session_id }).to_string();
+  let bodies = [
+    serde_json::json!({ "session_id": session_id }).to_string(),
+    serde_json::json!({ "id": session_id }).to_string(),
+    serde_json::json!({ "sessionId": session_id }).to_string(),
+    serde_json::json!({ "chat_id": session_id }).to_string(),
+    serde_json::json!({ "session": session_id }).to_string(),
+  ];
   let mut diag = Vec::new();
-  for path in ["/session/delete", "/session/archive", "/chat/delete", "/api/session/delete", "/session/remove", "/chat/archive", "/session/close"] {
-    match conn.unary_json(SERVICE_DAEMON, "POST", path, body.as_bytes(), Duration::from_secs(10)).await {
-      Ok((st, _)) => { diag.push(format!("{path}:{st}")); if (200..300).contains(&st) { return Ok(()); } }
-      Err(e) => diag.push(format!("{path}:err")),
+  for (i, body) in bodies.iter().enumerate() {
+    for path in ["/session/delete", "/session/archive"] {
+      match conn.unary_json(SERVICE_DAEMON, "POST", path, body.as_bytes(), Duration::from_secs(10)).await {
+        Ok((st, resp)) => { diag.push(format!("{path}#{i}:{st}")); if (200..300).contains(&st) { return Ok(()); } if i==0 && path=="/session/delete" { diag.push(String::from_utf8_lossy(&resp).chars().take(120).collect()); } }
+        Err(_) => diag.push(format!("{path}#{i}:err")),
+      }
     }
   }
   Err(diag.join(" "))
