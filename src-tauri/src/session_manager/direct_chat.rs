@@ -5612,6 +5612,63 @@ impl SessionManager {
     Ok(snap)
   }
 
+  pub async fn rename_muse_side_chat(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    raw_uuid: &str,
+    topic_id: &str,
+    raw_title: &str,
+  ) -> Result<ManagerSnapshot, String> {
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let title = raw_title.trim().to_string();
+    if title.is_empty() {
+      return Err("标题不能为空".to_string());
+    }
+    let (proxy_url, session_id) = {
+      let locked = self.inner.lock().await;
+      let acc = locked.store.accounts.iter()
+        .find(|a| a.provider_id.is_muse() && a.uuid == uuid)
+        .ok_or_else(|| "未找到 Muse 账号".to_string())?.clone();
+      let chat = locked.store.cue_direct_chats.iter()
+        .find(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid);
+      let sid = if topic_id == "__current__" {
+        chat.and_then(|c| c.thread_url.clone())
+          .and_then(|u| u.strip_prefix("muse-sidechat:id:").map(str::to_string))
+      } else if let Some(s) = topic_id.strip_prefix("web-") {
+        Some(s.to_string())
+      } else {
+        chat.and_then(|c| c.archived_topics.iter().find(|x| x.id == topic_id))
+          .and_then(|x| x.thread_url.clone())
+          .and_then(|u| u.strip_prefix("muse-sidechat:id:").map(str::to_string))
+      };
+      (Self::resolve_account_effective_proxy(&locked.store, &acc)?, sid)
+    };
+    let session_id = session_id.ok_or_else(|| "这个旁聊还没有同步到网页，先发一条消息再改标题".to_string())?;
+    let key = AccountKey { provider_id: ProviderId::muse(), uuid: uuid.clone() };
+    let cookie_header = self.read_protocol_cookie_header_for_key(app, &key).await?;
+    crate::protocol_muse::rename_side_chat_session(proxy_url.as_ref(), &cookie_header, &session_id, &title).await?;
+    let snap = {
+      let mut locked = self.inner.lock().await;
+      if let Some(chat) = locked.store.cue_direct_chats.iter_mut()
+        .find(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid) {
+        if topic_id == "__current__" {
+          chat.active_topic_title = Some(title.clone());
+        }
+        for topic in chat.archived_topics.iter_mut() {
+          if topic.id == topic_id || topic.id == format!("web-{session_id}") {
+            topic.title = title.clone();
+          }
+        }
+      }
+      locked.persist_metadata()?;
+      self.mark_store_dirty();
+      locked.notice = Some("标题已修改".to_string());
+      Self::snapshot_from_locked(&locked)
+    };
+    self.emit_snapshot(app, &snap);
+    Ok(snap)
+  }
+
   pub async fn switch_direct_chat_topic(
     self: &Arc<Self>,
     app: &AppHandle,

@@ -644,6 +644,21 @@ async fn sync_muse_web_side_chats(
 }
 
 #[tauri::command]
+async fn rename_muse_side_chat(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  uuid: String,
+  topic_id: String,
+  title: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以改标题".to_string());
+  }
+  mgr.rename_muse_side_chat(&app, &uuid, &topic_id, &title).await
+}
+
+#[tauri::command]
 async fn clear_direct_chat(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -4696,6 +4711,7 @@ pub fn run() {
       resolve_direct_approval,
       clear_direct_chat,
       sync_muse_web_side_chats,
+      rename_muse_side_chat,
       cancel_direct_message,
       retry_direct_message,
       export_chat_markdown,

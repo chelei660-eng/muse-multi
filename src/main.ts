@@ -758,6 +758,13 @@ type ModalMode =
       saving?: boolean;
     }
   | {
+      kind: "rename-topic";
+      uuid: string;
+      topicId: string;
+      titleDraft: string;
+      saving?: boolean;
+    }
+  | {
       kind: "note-picker";
       target: "direct" | "group";
       query: string;
@@ -2070,6 +2077,16 @@ function attachMediaToGroupComposer(
 
 let directTopicsOpen = false;
 const webSideChatSyncAt = new Map<string, number>();
+// FORK: realtime web side-chat sync while a Muse direct chat is open.
+setInterval(() => {
+  if (modal.kind !== "cue-auth" || (modal.providerId ?? "cue") !== "muse") return;
+  const uuid = modal.uuid;
+  if (Date.now() - (webSideChatSyncAt.get(uuid) ?? 0) < 20_000) return;
+  webSideChatSyncAt.set(uuid, Date.now());
+  void invoke<ManagerSnapshot>("sync_muse_web_side_chats", { uuid })
+    .then((snap) => { snapshot = snap; rerenderPreservingScroll(); })
+    .catch(() => undefined);
+}, 5_000);
 let pendingScrollMessageId: string | null = null;
 let dashboardProviderFilter = "all";
 let dashboardStatusFilter: "all" | "alerts" | "available" = "all";
@@ -11014,6 +11031,7 @@ async function setModal(
     const isChildModal =
       next.kind === "media-preview" ||
       next.kind === "prompt-templates" ||
+      next.kind === "rename-topic" ||
       next.kind === "note-picker" ||
       next.kind === "note-editor";
     if (isParentModal && isChildModal) {
@@ -15623,6 +15641,21 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       </div>
     `;
   }
+  if (modal.kind === "rename-topic") {
+    const rModal = modal;
+    return `
+      <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
+        <div class="modal-card group-knowledge-modal-card">
+          <div class="modal-title">${tHtml("修改标题")}</div>
+          <input id="rename-topic-input" class="modal-input" value="${escapeHtml(rModal.titleDraft)}" placeholder="${tHtml("输入新标题")}" />
+          <div class="modal-footer">
+            <button id="modal-cancel-btn" class="btn" type="button">${tHtml("取消")}</button>
+            <button id="rename-topic-save-btn" class="btn primary" type="button" ${rModal.saving ? "disabled" : ""}>${tHtml("保存")}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
   if (modal.kind === "note-picker") {
     const pModal = modal;
     const notes = state.notes ?? [];
@@ -18395,6 +18428,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
               <div class="direct-topic-title">${escapeHtml(activeTopicTitle)}${currentKindLabel ? ` <span class="topic-kind-pill ${currentKindLabel === "旁聊" ? "side" : "main"}">${currentKindLabel}</span>` : ""}</div>
               <div class="direct-topic-meta">${tHtml("进行中 · {0} 条消息", allMessages.length + (state.historyStarts?.[owner] ?? 0))}</div>
             </div>
+            ${cfg.providerId === "muse" ? `<button class="mini-link-btn" data-rename-topic-id="__current__" data-rename-topic-title="${escapeHtml(activeTopicTitle)}" type="button" title="${tHtml("修改标题")}">✎</button>` : ""}
             ${allMessages.length > 0 ? `<button class="mini-link-btn danger" data-delete-topic-id="__current__" type="button" title="${tHtml("清空当前对话记录")}">${tHtml("清空")}</button>` : ""}
           </div>
           ${archivedTopics.length === 0 ? `<div class="direct-topic-item"><div class="direct-topic-meta">${tHtml("暂无归档，点「新旁聊」后旧聊天会出现在这里")}</div></div>` : ""}
@@ -18406,6 +18440,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
                   <div class="direct-topic-title">${escapeHtml(t.title)}</div>
                   <div class="direct-topic-meta">${tHtml("{0} · {1} 条消息", formatShortTime(t.updatedAtMs), t.messages.length + (state.historyStarts?.[`direct:${draftKey}:${t.id}`] ?? 0))}${cfg.providerId === "muse" ? ((t.threadUrl || "").startsWith("muse-sidechat:") || t.id.startsWith("web-") ? " · 旁聊" : " · 主聊天") : ""}</div>
                 </button>
+                ${cfg.providerId === "muse" ? `<button class="mini-link-btn" data-rename-topic-id="${escapeHtml(t.id)}" data-rename-topic-title="${escapeHtml(t.title)}" type="button" title="${tHtml("修改标题")}">✎</button>` : ""}
                 <button class="mini-link-btn danger" data-delete-topic-id="${escapeHtml(t.id)}" type="button" title="${tHtml("删除话题")}">×</button>
               </div>
             `
@@ -29595,6 +29630,15 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         });
       });
     });
+    document.querySelectorAll<HTMLElement>("[data-rename-topic-id]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const topicId = btn.dataset.renameTopicId;
+        if (!topicId) return;
+        directTopicsOpen = false;
+        void setModal({ kind: "rename-topic", uuid: activeCueUuid, topicId, titleDraft: btn.dataset.renameTopicTitle ?? "" });
+      });
+    });
     document.querySelector("#direct-sync-web-btn")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
       void runCueStageAction(async () => {
@@ -29602,7 +29646,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         webSideChatSyncAt.set(activeCueUuid, Date.now());
       });
     });
-    if (activeDirectPid === "muse" && Date.now() - (webSideChatSyncAt.get(activeCueUuid) ?? 0) > 300_000) {
+    if (activeDirectPid === "muse" && Date.now() - (webSideChatSyncAt.get(activeCueUuid) ?? 0) > 20_000) {
       webSideChatSyncAt.set(activeCueUuid, Date.now());
       void invoke<ManagerSnapshot>("sync_muse_web_side_chats", { uuid: activeCueUuid })
         .then((snap) => { snapshot = snap; rerenderPreservingScroll(); })
@@ -33932,6 +33976,22 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   });
   document.querySelector("#group-template-btn")?.addEventListener("click", () => {
     void openPromptTemplatesModal();
+  });
+  document.querySelector("#rename-topic-save-btn")?.addEventListener("click", async () => {
+    if (modal.kind !== "rename-topic" || modal.saving) return;
+    const input = document.querySelector<HTMLInputElement>("#rename-topic-input");
+    const title = (input?.value ?? modal.titleDraft).trim();
+    if (!title) return;
+    modal.saving = true;
+    render();
+    try {
+      snapshot = await invoke<ManagerSnapshot>("rename_muse_side_chat", { uuid: modal.uuid, topicId: modal.topicId, title });
+      await closeCurrentModal();
+    } catch (err) {
+      if (modal.kind === "rename-topic") modal.saving = false;
+      if (snapshot) snapshot.notice = String(err);
+      render();
+    }
   });
   document.querySelector("#direct-note-btn")?.addEventListener("click", () => {
     if (modal.kind !== "none" && modal.kind !== "cue-auth") return;

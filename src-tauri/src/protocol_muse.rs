@@ -8602,6 +8602,34 @@ pub async fn fetch_web_side_chats(
   Ok(out)
 }
 
+// FORK: rename a web side chat session.
+pub async fn rename_side_chat_session(
+  proxy_url: Option<&url::Url>,
+  cookie_header: &str,
+  session_id: &str,
+  title: &str,
+) -> Result<(), String> {
+  if cookie_header.trim().is_empty() {
+    return Err("缺少 Muse 登录 Cookie".to_string());
+  }
+  let client = build_protocol_http_client(proxy_url, 30)?;
+  let mut conn = match connect_muse_noise(&client, proxy_url, cookie_header).await {
+    ProtocolOutcome::Ok(c) => c,
+    ProtocolOutcome::NeedsAuth(m) => return Err(m),
+    ProtocolOutcome::FallbackWebView(m) => return Err(m),
+    ProtocolOutcome::NeedsApproval { .. } => return Err("需要授权确认".to_string()),
+  };
+  let body = serde_json::json!({ "session_id": session_id, "title": title }).to_string();
+  let (st, val) = conn
+    .unary_json(SERVICE_DAEMON, "POST", "/session/rename", body.as_bytes(), Duration::from_secs(10))
+    .await?;
+  if !(200..300).contains(&st) {
+    let detail = format_muse_fs_error_detail(&val);
+    return Err(if detail.is_empty() { format!("改标题失败 (HTTP {st})") } else { format!("改标题失败: {detail}") });
+  }
+  Ok(())
+}
+
 pub async fn send_side_chat_prompt_with_title(
   account_uuid: &str,
   title: &str,
