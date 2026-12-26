@@ -249,7 +249,7 @@ fn scan_html_avatar_url(html: &str) -> Option<String> {
       let start = html[..at].rfind("https://").unwrap_or(usize::MAX);
       if start != usize::MAX && at - start < 220 {
         let rest = &html[start..];
-        let end = rest.find(|c: char| c == '"' || c == ''' || c == ' ' || c == '<' || c == '\\').unwrap_or(rest.len());
+        let end = rest.find(|c: char| c == '"' || c == '\'' || c == ' ' || c == '<' || c == '\\').unwrap_or(rest.len());
         let url = rest[..end].replace("\\u002F", "/").replace("\\/", "/");
         if url.len() > 12 { return Some(url); }
       }
