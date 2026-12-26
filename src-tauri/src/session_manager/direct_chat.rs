@@ -5592,6 +5592,17 @@ impl SessionManager {
           chat.thread_url = None;
           chat.active_topic_title = Some("主聊天".to_string());
         }
+        // FORK: id-bound but content does not match that web session = main chat polluted.
+        if let Some(sid) = chat.thread_url.as_deref().and_then(|u| u.strip_prefix("muse-sidechat:id:")) {
+          if chat.messages.len() > 10 {
+            let bound = chats.iter().find(|w| w.session_id == sid);
+            let content_match = bound.is_some_and(|w| w.messages.iter().any(|(r, c, _)| r == "user" && chat.messages.iter().any(|m| m.role == "user" && m.content.trim() == c.trim())));
+            if !content_match {
+              chat.thread_url = None;
+              chat.active_topic_title = Some("主聊天".to_string());
+            }
+          }
+        }
         for topic in chat.archived_topics.iter_mut() {
           let tsentinel = topic.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"));
           if tsentinel && topic.messages.len() > 10 {
