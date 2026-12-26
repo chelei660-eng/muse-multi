@@ -2079,14 +2079,20 @@ let directTopicsOpen = false;
 const webSideChatSyncAt = new Map<string, number>();
 // FORK: realtime web side-chat sync while a Muse direct chat is open.
 setInterval(() => {
+  if (document.visibilityState !== "visible") return;
   if (modal.kind !== "cue-auth" || (modal.providerId ?? "cue") !== "muse") return;
   const uuid = modal.uuid;
-  if (Date.now() - (webSideChatSyncAt.get(uuid) ?? 0) < 20_000) return;
+  if (Date.now() - (webSideChatSyncAt.get(uuid) ?? 0) < 60_000) return;
   webSideChatSyncAt.set(uuid, Date.now());
+  const before = JSON.stringify(snapshot?.cueDirectChats ?? []);
   void invoke<ManagerSnapshot>("sync_muse_web_side_chats", { uuid })
-    .then((snap) => { snapshot = snap; rerenderPreservingScroll(); })
+    .then((snap) => {
+      if (JSON.stringify(snap.cueDirectChats ?? []) === before) return;
+      snapshot = snap;
+      rerenderPreservingScroll();
+    })
     .catch(() => undefined);
-}, 5_000);
+}, 10_000);
 let pendingScrollMessageId: string | null = null;
 let dashboardProviderFilter = "all";
 let dashboardStatusFilter: "all" | "alerts" | "available" = "all";
@@ -29646,7 +29652,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         webSideChatSyncAt.set(activeCueUuid, Date.now());
       });
     });
-    if (activeDirectPid === "muse" && Date.now() - (webSideChatSyncAt.get(activeCueUuid) ?? 0) > 20_000) {
+    if (activeDirectPid === "muse" && Date.now() - (webSideChatSyncAt.get(activeCueUuid) ?? 0) > 60_000) {
       webSideChatSyncAt.set(activeCueUuid, Date.now());
       void invoke<ManagerSnapshot>("sync_muse_web_side_chats", { uuid: activeCueUuid })
         .then((snap) => { snapshot = snap; rerenderPreservingScroll(); })
