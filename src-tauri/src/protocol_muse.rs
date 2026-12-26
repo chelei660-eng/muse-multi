@@ -8695,11 +8695,6 @@ pub async fn fetch_web_side_chats(
     return Err("缺少 Muse 登录 Cookie".to_string());
   }
   let client = build_protocol_http_client(proxy_url, 30)?;
-  for url in [format!("{MUSE_ORIGIN}/api/session/delete"), format!("{MUSE_ORIGIN}/api/session/archive")] {
-    if let Ok(resp) = client.post(&url).headers(muse_headers(cookie_header)).json(&serde_json::json!({"session_id":session_id})).send().await {
-      if resp.status().is_success() { return Ok(()); }
-    }
-  }
   let mut conn = match connect_muse_noise(&client, proxy_url, cookie_header).await {
     ProtocolOutcome::Ok(c) => c,
     ProtocolOutcome::NeedsAuth(m) => return Err(m),
@@ -8795,6 +8790,11 @@ pub async fn delete_side_chat_session(
 ) -> Result<(), String> {
   if cookie_header.trim().is_empty() { return Err("缺少 Cookie".to_string()); }
   let client = build_protocol_http_client(proxy_url, 30)?;
+  for url in [format!("{MUSE_ORIGIN}/api/session/delete"), format!("{MUSE_ORIGIN}/api/session/archive")] {
+    if let Ok(resp) = client.post(&url).headers(muse_headers(cookie_header)).json(&serde_json::json!({"session_id":session_id})).send().await {
+      if resp.status().is_success() { return Ok(()); }
+    }
+  }
   let mut conn = match connect_muse_noise(&client, proxy_url, cookie_header).await {
     ProtocolOutcome::Ok(c) => c,
     ProtocolOutcome::NeedsAuth(m) => return Err(m),
