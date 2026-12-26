@@ -5643,9 +5643,8 @@ impl SessionManager {
         if chat.thread_url.as_deref() == Some(format!("muse-sidechat:id:{}", web.session_id).as_str())
           || chat.active_topic_id.as_deref() == Some(topic_id.as_str())
         {
-          if !web.title.trim().is_empty() {
-            chat.active_topic_title = Some(web.title.clone());
-          }
+          let cn_title = chat.messages.iter().find(|m| m.role=="user").map(|m| m.content.trim().chars().take(20).collect::<String>()).filter(|t| t.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)));
+          chat.active_topic_title = Some(cn_title.unwrap_or_else(|| web.title.clone()));
           chat.archived_topics.retain(|x| x.id != topic_id);
           continue;
         }
