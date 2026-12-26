@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Muse多开",
+  "productName": "Muse管理",
   "version": "0.9.15",
   "identifier": "com.acv.musemulti",
   "build": {
