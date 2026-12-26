@@ -18418,9 +18418,8 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
 
   const archivedTopics: DirectChatTopic[] = directChat?.archivedTopics ?? [];
   const rawThreadUrl = directChat?.threadUrl || "";
-  const pollutedMain = cfg.providerId === "muse" && rawThreadUrl.startsWith("muse-sidechat:") && !rawThreadUrl.startsWith("muse-sidechat:id:") && allMessages.length > 0;
-  const activeTopicTitle = pollutedMain ? "主聊天" : (directChat?.activeTopicTitle?.trim() || t("当前对话"));
-  const currentKindLabel = cfg.providerId === "muse" ? (rawThreadUrl.startsWith("muse-sidechat:") && !pollutedMain ? "旁聊" : "主聊天") : "";
+  const activeTopicTitle = directChat?.activeTopicTitle?.trim() || t("当前对话");
+  const currentKindLabel = cfg.providerId === "muse" ? (rawThreadUrl.startsWith("muse-sidechat:") ? "旁聊" : "主聊天") : "";
   const topicsPopoverHtml =
     directTopicsOpen
       ? `

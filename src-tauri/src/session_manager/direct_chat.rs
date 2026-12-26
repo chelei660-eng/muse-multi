@@ -5443,20 +5443,15 @@ impl SessionManager {
       .take()
       .filter(|s| !s.trim().is_empty())
       .unwrap_or_else(|| format!("topic-{}", Uuid::new_v4().simple()));
-    let raw_title = chat.active_topic_title.take().filter(|s| !s.trim().is_empty());
-    let raw_thread = chat.thread_url.take();
-    // FORK: sentinel side-chat marker with existing messages = main chat polluted; restore main identity.
-    let polluted_main = raw_title.as_deref() == Some("新旁聊")
-      && raw_thread.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"));
-    let title = if polluted_main {
-      "主聊天".to_string()
-    } else {
-      raw_title.unwrap_or_else(|| Self::build_topic_title_from_messages(&chat.messages))
-    };
+    let title = chat
+      .active_topic_title
+      .take()
+      .filter(|s| !s.trim().is_empty())
+      .unwrap_or_else(|| Self::build_topic_title_from_messages(&chat.messages));
     let archived = DirectChatTopic {
       id: topic_id.clone(),
       title,
-      thread_url: if polluted_main { None } else { raw_thread },
+      thread_url: chat.thread_url.take(),
       last_remote_event_id: chat.last_remote_event_id.take(),
       updated_at_ms: now_ms(),
       messages: std::mem::take(&mut chat.messages),
@@ -5593,7 +5588,13 @@ impl SessionManager {
         chats.iter().map(|w| format!("web-{}", w.session_id)).collect();
       for web in chats {
         let topic_id = format!("web-{}", web.session_id);
-        // FORK: active side-chat title follows web auto title.
+        // FORK: active side-chat title follows web auto title; bind sentinel by content match.
+        let sentinel_match = chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"))
+          && !chat.messages.is_empty()
+          && web.messages.iter().any(|(r, c, _)| r == "user" && chat.messages.iter().any(|m| m.role == "user" && m.content.trim() == c.trim()));
+        if sentinel_match {
+          chat.thread_url = Some(format!("muse-sidechat:id:{}", web.session_id));
+        }
         if chat.thread_url.as_deref() == Some(format!("muse-sidechat:id:{}", web.session_id).as_str())
           || chat.active_topic_id.as_deref() == Some(topic_id.as_str())
         {
