@@ -101,6 +101,12 @@ async fn ensure_side_chat_session(
 ) -> Result<String, String> {
   let clean_uuid = account_uuid.trim().to_ascii_lowercase();
   let clean_title = title.trim();
+  // FORK: id-based binding keeps the web default title untouched.
+  if let Some(sid) = clean_title.strip_prefix("id:") {
+    if !sid.trim().is_empty() {
+      return Ok(sid.trim().to_string());
+    }
+  }
   let cache_key = format!("{clean_uuid}::{clean_title}");
   if let Ok(map) = side_chat_cache().lock() {
     if let Some(sid) = map.get(&cache_key) {
@@ -176,7 +182,7 @@ async fn ensure_side_chat_session(
     format!("Muse /session/start 未返回 session_id: {snippet}")
   })?;
 
-  if !clean_title.is_empty() {
+  if !clean_title.is_empty() && !clean_title.starts_with("Muse多开旁聊") {
     let rename_body = serde_json::json!({
       "session_id": sid,
       "title": clean_title,
@@ -8833,7 +8839,7 @@ pub async fn send_side_chat_prompt_with_title(
             return ProtocolOutcome::Ok(ProtocolReply {
               text,
               media: Vec::new(),
-              thread_url: None,
+              thread_url: Some(format!("muse-sidechat:id:{sid}")),
             });
           }
         }

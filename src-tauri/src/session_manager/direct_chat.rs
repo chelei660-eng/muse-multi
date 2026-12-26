@@ -5581,7 +5581,7 @@ impl SessionManager {
         let topic = DirectChatTopic {
           id: topic_id.clone(),
           title: web.title.clone(),
-          thread_url: Some(format!("muse-sidechat:{}", web.title)),
+          thread_url: Some(format!("muse-sidechat:id:{}", web.session_id)),
           last_remote_event_id: None,
           updated_at_ms: if web.updated_at_ms > 0 { web.updated_at_ms } else { now_ms() },
           messages,
