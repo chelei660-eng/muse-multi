@@ -8797,12 +8797,14 @@ pub async fn delete_side_chat_session(
     ProtocolOutcome::NeedsApproval { .. } => return Err("需要授权确认".to_string()),
   };
   let body = serde_json::json!({ "session_id": session_id }).to_string();
-  for path in ["/session/delete", "/session/archive", "/chat/delete"] {
-    if let Ok((st, _)) = conn.unary_json(SERVICE_DAEMON, "POST", path, body.as_bytes(), Duration::from_secs(10)).await {
-      if (200..300).contains(&st) { return Ok(()); }
+  let mut diag = Vec::new();
+  for path in ["/session/delete", "/session/archive", "/chat/delete", "/api/session/delete", "/session/remove", "/chat/archive", "/session/close"] {
+    match conn.unary_json(SERVICE_DAEMON, "POST", path, body.as_bytes(), Duration::from_secs(10)).await {
+      Ok((st, _)) => { diag.push(format!("{path}:{st}")); if (200..300).contains(&st) { return Ok(()); } }
+      Err(e) => diag.push(format!("{path}:err")),
     }
   }
-  Err("网页删除接口未确认".to_string())
+  Err(diag.join(" "))
 }
 
 pub async fn rename_side_chat_session(

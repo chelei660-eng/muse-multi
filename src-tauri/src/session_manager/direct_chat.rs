@@ -5863,7 +5863,10 @@ impl SessionManager {
           if clear_memory {
             let _ = self.send_muse_side_chat_with_tracking(&key, &format!("id:{sid}"), proxy_url.as_ref(), &cookie, "/clear 删除这个旁聊的聊天记忆，不写入长期记忆", &[], None, None).await;
           }
-          let _ = crate::protocol_muse::delete_side_chat_session(proxy_url.as_ref(), &cookie, &sid).await;
+          match crate::protocol_muse::delete_side_chat_session(proxy_url.as_ref(), &cookie, &sid).await {
+            Ok(()) => { let mut locked = self.inner.lock().await; locked.notice = Some("网页旁聊已删除".to_string()); }
+            Err(e) => { let mut locked = self.inner.lock().await; locked.notice = Some(format!("网页删除失败 {e}")); }
+          }
         }
       }
     }
