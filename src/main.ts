@@ -9945,15 +9945,7 @@ function resolveAccountAvatarUrl(
   acc?: { providerId?: string; avatarUrl?: string | null } | null
 ): string | undefined {
   if (acc?.avatarUrl) {
-    if (
-      acc.providerId === "muse" &&
-      acc.avatarUrl.startsWith("data:image/") &&
-      !isApngDataUrl(acc.avatarUrl)
-    ) {
-      const cached = cutoutAvatarCache.get(acc.avatarUrl);
-      if (cached) return cached;
-      processMuseCutoutAvatarAsync(acc.avatarUrl);
-    }
+    // FORK: no cutout matting (hair fringe); use original image.
     return acc.avatarUrl;
   }
   if (acc?.providerId === "dot") return "/logos/dot.png";

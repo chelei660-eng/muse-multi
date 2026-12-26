@@ -19142,3 +19142,6 @@ html[data-theme="dark"] .pool-warn-hint {
 .wx-top-toast * { white-space: normal !important; text-overflow: clip !important; }
 
 .cue-live-avatar video { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; display: block; }
+
+/* FORK avatar fill */
+.avatar-photo { width: 100% !important; height: 100% !important; object-fit: cover !important; display: block; }
