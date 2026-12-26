@@ -1075,6 +1075,12 @@ pub struct AccountRecord {
   pub avatar_idle_video: Option<String>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub avatar_working_video: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub avatar_idle_video_light: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub avatar_working_video_light: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub avatar_url_light: Option<String>,
   #[serde(default)]
   pub quota_text: Option<String>,
   #[serde(default)]
@@ -2377,6 +2383,9 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
         avatar_url,
         avatar_idle_video: None,
         avatar_working_video: None,
+        avatar_idle_video_light: None,
+        avatar_working_video_light: None,
+        avatar_url_light: None,
         quota_text,
         quota_percent,
         quota_detail,

@@ -465,6 +465,9 @@ export interface AccountRecord {
   avatarUrl: string | null;
   avatarIdleVideo?: string | null;
   avatarWorkingVideo?: string | null;
+  avatarIdleVideoLight?: string | null;
+  avatarWorkingVideoLight?: string | null;
+  avatarUrlLight?: string | null;
   quotaText: string | null;
   quotaPercent: number | null;
   quotaDetail: QuotaDetail | null;

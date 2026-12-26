@@ -214,6 +214,9 @@ pub struct MuseAccountStatus {
   pub avatar_diag: Option<String>,
   pub avatar_idle_video: Option<String>,
   pub avatar_working_video: Option<String>,
+  pub avatar_idle_video_light: Option<String>,
+  pub avatar_working_video_light: Option<String>,
+  pub avatar_url_light: Option<String>,
 }
 
 // FORK: find an avatar URL anywhere in an account payload.
@@ -866,6 +869,9 @@ pub async fn fetch_account_status(
       avatar_diag: None,
       avatar_idle_video: None,
       avatar_working_video: None,
+      avatar_idle_video_light: None,
+      avatar_working_video_light: None,
+      avatar_url_light: None,
     });
   };
   let action_id = MUSE_SUB_ACTION_ID
@@ -912,6 +918,9 @@ pub async fn fetch_account_status(
   let mut avatar_diag = String::new();
   let mut avatar_idle_video: Option<String> = None;
   let mut avatar_working_video: Option<String> = None;
+  let mut avatar_idle_video_light: Option<String> = None;
+  let mut avatar_working_video_light: Option<String> = None;
+  let mut avatar_url_light: Option<String> = None;
   if let Ok(resp) = client
     .post(format!("{MUSE_ORIGIN}/api/auth/check"))
     .headers(muse_headers(cookie_header))
@@ -952,31 +961,43 @@ pub async fn fetch_account_status(
             _ => None,
           }
         }
-        let img_path = find_key(&val, "darkmode_image_path", 0)
-          .or_else(|| find_key(&val, "image_path", 0))
-          .and_then(|v| v.as_str())
-          .map(|s| s.to_string());
-        let mut diag = format!("identity:{st}");
-        if let Some(path) = img_path {
-          if let Some((bytes, _)) = conn.fetch_daemon_file_bytes(&path, 4 * 1024 * 1024, false).await {
-            diag = format!("{diag} 图{}KB", bytes.len() / 1024);
-            avatar_url = Some(format!(
-              "data:image/webp;base64,{}",
-              base64::engine::general_purpose::STANDARD.encode(&bytes)
-            ));
-          } else {
-            diag = format!("{diag} 图拉取失败");
+        // avatar root = object holding darkmode_image_path
+        fn find_root<'a>(v: &'a Value, depth: usize) -> Option<&'a Value> {
+          if depth > 6 { return None; }
+          match v {
+            Value::Object(m) => {
+              if m.contains_key("darkmode_image_path") { return Some(v); }
+              m.values().find_map(|x| find_root(x, depth + 1))
+            }
+            Value::Array(a) => a.iter().find_map(|x| find_root(x, depth + 1)),
+            _ => None,
           }
         }
-        if let Some(variants) = find_key(&val, "darkmode_video_variants", 0).or_else(|| find_key(&val, "video_variants", 0)) {
-          for state in ["idle", "working"] {
-            if let Some(path) = variants.get(state).and_then(|v| v.as_str()) {
-              if let Some((bytes, _)) = conn.fetch_daemon_file_bytes(path, 8 * 1024 * 1024, false).await {
-                diag = format!("{diag} {state}视频{}KB", bytes.len() / 1024);
-                let uri = format!("data:video/mp4;base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes));
-                if state == "idle" { avatar_idle_video = Some(uri); } else { avatar_working_video = Some(uri); }
-              } else {
-                diag = format!("{diag} {state}视频拉取失败");
+        let root = find_root(&val, 0).cloned().unwrap_or(val.clone());
+        let mut diag = format!("identity:{st}");
+        for (key, is_light) in [("darkmode_image_path", false), ("image_path", true)] {
+          if let Some(path) = root.get(key).and_then(|v| v.as_str()) {
+            if let Some((bytes, _)) = conn.fetch_daemon_file_bytes(path, 4 * 1024 * 1024, false).await {
+              diag = format!("{diag} {}图{}KB", if is_light { "浅" } else { "深" }, bytes.len() / 1024);
+              let uri = format!("data:image/webp;base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes));
+              if is_light { avatar_url_light = Some(uri); } else { avatar_url = Some(uri); }
+            }
+          }
+        }
+        for (vkey, is_light) in [("darkmode_video_variants", false), ("video_variants", true)] {
+          if let Some(variants) = root.get(vkey) {
+            for state in ["idle", "working"] {
+              if let Some(path) = variants.get(state).and_then(|v| v.as_str()) {
+                if let Some((bytes, _)) = conn.fetch_daemon_file_bytes(path, 8 * 1024 * 1024, false).await {
+                  diag = format!("{diag} {}{}视频{}KB", if is_light { "浅" } else { "深" }, state, bytes.len() / 1024);
+                  let uri = format!("data:video/mp4;base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes));
+                  match (is_light, state) {
+                    (false, "idle") => avatar_idle_video = Some(uri),
+                    (false, _) => avatar_working_video = Some(uri),
+                    (true, "idle") => avatar_idle_video_light = Some(uri),
+                    (true, _) => avatar_working_video_light = Some(uri),
+                  }
+                }
               }
             }
           }
@@ -999,6 +1020,9 @@ pub async fn fetch_account_status(
     avatar_diag: if avatar_diag.is_empty() { None } else { Some(avatar_diag) },
     avatar_idle_video,
     avatar_working_video,
+    avatar_idle_video_light,
+    avatar_working_video_light,
+    avatar_url_light,
   })
 }
 

@@ -9942,8 +9942,9 @@ function _processMuseCutoutAvatarAsync(rawUrl: string): void {
 }
 
 function resolveAccountAvatarUrl(
-  acc?: { providerId?: string; avatarUrl?: string | null } | null
+  acc?: { providerId?: string; avatarUrl?: string | null; avatarUrlLight?: string | null } | null
 ): string | undefined {
+  if (acc?.avatarUrlLight && effectiveTheme() === "light") return acc.avatarUrlLight;
   if (acc?.avatarUrl) {
     // FORK: no cutout matting (hair fringe); use original image.
     void isApngDataUrl;
@@ -18864,7 +18865,10 @@ function renderNativeDirectStageCard(
       displayName: localizeAccountAlias(acc.alias),
       avatarHtml: headerAvatar,
       avatarVideoHtml: (busy: boolean) => {
-        const vid = busy ? acc.avatarWorkingVideo : acc.avatarIdleVideo;
+        const light = effectiveTheme() === "light";
+        const vid = light
+          ? (busy ? acc.avatarWorkingVideoLight : acc.avatarIdleVideoLight) ?? (busy ? acc.avatarWorkingVideo : acc.avatarIdleVideo)
+          : busy ? acc.avatarWorkingVideo : acc.avatarIdleVideo;
         return vid ? `<video src="${escapeHtml(vid)}" autoplay loop muted playsinline></video>` : headerAvatar;
       },
       badgeHtml: authBadge,
