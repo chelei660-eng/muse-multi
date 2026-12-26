@@ -18417,8 +18417,10 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
     : t("给 {0} 发消息（支持图片/文件拖入或粘贴，Enter 发送，Shift+Enter 换行）", cfg.displayName);
 
   const archivedTopics: DirectChatTopic[] = directChat?.archivedTopics ?? [];
-  const activeTopicTitle = directChat?.activeTopicTitle?.trim() || t("当前对话");
-  const currentKindLabel = cfg.providerId === "muse" ? ((directChat?.threadUrl || "").startsWith("muse-sidechat:") ? "旁聊" : "主聊天") : "";
+  const rawThreadUrl = directChat?.threadUrl || "";
+  const pollutedMain = cfg.providerId === "muse" && rawThreadUrl.startsWith("muse-sidechat:") && !rawThreadUrl.startsWith("muse-sidechat:id:") && allMessages.length > 0;
+  const activeTopicTitle = pollutedMain ? "主聊天" : (directChat?.activeTopicTitle?.trim() || t("当前对话"));
+  const currentKindLabel = cfg.providerId === "muse" ? (rawThreadUrl.startsWith("muse-sidechat:") && !pollutedMain ? "旁聊" : "主聊天") : "";
   const topicsPopoverHtml =
     directTopicsOpen
       ? `

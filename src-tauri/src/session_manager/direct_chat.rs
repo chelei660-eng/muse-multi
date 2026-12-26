@@ -5443,15 +5443,20 @@ impl SessionManager {
       .take()
       .filter(|s| !s.trim().is_empty())
       .unwrap_or_else(|| format!("topic-{}", Uuid::new_v4().simple()));
-    let title = chat
-      .active_topic_title
-      .take()
-      .filter(|s| !s.trim().is_empty())
-      .unwrap_or_else(|| Self::build_topic_title_from_messages(&chat.messages));
+    let raw_title = chat.active_topic_title.take().filter(|s| !s.trim().is_empty());
+    let raw_thread = chat.thread_url.take();
+    // FORK: sentinel side-chat marker with existing messages = main chat polluted; restore main identity.
+    let polluted_main = raw_title.as_deref() == Some("新旁聊")
+      && raw_thread.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"));
+    let title = if polluted_main {
+      "主聊天".to_string()
+    } else {
+      raw_title.unwrap_or_else(|| Self::build_topic_title_from_messages(&chat.messages))
+    };
     let archived = DirectChatTopic {
       id: topic_id.clone(),
       title,
-      thread_url: chat.thread_url.take(),
+      thread_url: if polluted_main { None } else { raw_thread },
       last_remote_event_id: chat.last_remote_event_id.take(),
       updated_at_ms: now_ms(),
       messages: std::mem::take(&mut chat.messages),
