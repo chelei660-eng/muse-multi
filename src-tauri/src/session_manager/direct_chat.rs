@@ -2078,7 +2078,9 @@ impl SessionManager {
       }
       let bound_thread = locked.store.cue_direct_chats[pos].thread_url.clone();
       let last_remote_event_id = locked.store.cue_direct_chats[pos].last_remote_event_id.clone();
-      let mut ctx_prompt = if key.provider_id.is_muse() || key.provider_id.is_external() {
+      // FORK: Muse sessions keep server-side history; send the raw message
+      // so web and app show identical text (no context wrapper).
+      let mut ctx_prompt = if key.provider_id.is_external() {
         let base_p = if content.is_empty() && !atts.is_empty() {
           "请查看并处理我上传的附件。"
         } else {
