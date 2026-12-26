@@ -5491,7 +5491,7 @@ impl SessionManager {
         chat.active_topic_title = None;
         // FORK: muse "new conversation" opens a fresh side chat.
         chat.thread_url = if provider_id.is_muse() {
-          Some(format!("muse-sidechat:旁聊 {}", &Uuid::new_v4().simple().to_string()[..8]))
+          Some(format!("muse-sidechat:Muse多开旁聊 {}", &Uuid::new_v4().simple().to_string()[..8]))
         } else {
           None
         };
