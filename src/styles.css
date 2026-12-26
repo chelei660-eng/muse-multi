@@ -19124,3 +19124,7 @@ html[data-theme="dark"] .pool-warn-hint {
 .wx-mobile .account-row .avatar { width: 38px !important; height: 38px !important; min-width: 38px; max-width: 38px; font-size: 15px; }
 .wx-mobile .account-row .row-ops { align-items: center; gap: 10px; }
 .wx-mobile .account-row .lightweight-toggle-btn.active { background: rgba(77,141,255,.18); color: #4d8dff; }
+
+/* FORK modals above direct chat overlay on mobile */
+.wx-mobile .inline-modal:not(.direct-fullscreen-overlay) { position: fixed; inset: 0; z-index: 300; padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px); background: rgba(10, 15, 30, 0.55); }
+:root:not([data-theme="dark"]) .wx-mobile .inline-modal:not(.direct-fullscreen-overlay) { background: rgba(241, 245, 249, 0.92); }
