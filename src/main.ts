@@ -18379,6 +18379,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
 
   const archivedTopics: DirectChatTopic[] = directChat?.archivedTopics ?? [];
   const activeTopicTitle = directChat?.activeTopicTitle?.trim() || t("当前对话");
+  const currentKindLabel = cfg.providerId === "muse" ? ((directChat?.threadUrl || "").startsWith("muse-sidechat:") ? "旁聊" : "主聊天") : "";
   const topicsPopoverHtml =
     directTopicsOpen
       ? `
@@ -18390,7 +18391,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
           </div>
           <div class="direct-topic-item active">
             <div class="direct-topic-main">
-              <div class="direct-topic-title">${escapeHtml(activeTopicTitle)}</div>
+              <div class="direct-topic-title">${escapeHtml(activeTopicTitle)}${currentKindLabel ? ` <span class="topic-kind-pill ${currentKindLabel === "旁聊" ? "side" : "main"}">${currentKindLabel}</span>` : ""}</div>
               <div class="direct-topic-meta">${tHtml("进行中 · {0} 条消息", allMessages.length + (state.historyStarts?.[owner] ?? 0))}</div>
             </div>
             ${allMessages.length > 0 ? `<button class="mini-link-btn danger" data-delete-topic-id="__current__" type="button" title="${tHtml("清空当前对话记录")}">${tHtml("清空")}</button>` : ""}
@@ -18402,7 +18403,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
               <div class="direct-topic-item">
                 <button class="direct-topic-pick" data-switch-topic-id="${escapeHtml(t.id)}" type="button">
                   <div class="direct-topic-title">${escapeHtml(t.title)}</div>
-                  <div class="direct-topic-meta">${tHtml("{0} · {1} 条消息", formatShortTime(t.updatedAtMs), t.messages.length + (state.historyStarts?.[`direct:${draftKey}:${t.id}`] ?? 0))}</div>
+                  <div class="direct-topic-meta">${tHtml("{0} · {1} 条消息", formatShortTime(t.updatedAtMs), t.messages.length + (state.historyStarts?.[`direct:${draftKey}:${t.id}`] ?? 0))}${cfg.providerId === "muse" ? ((t.threadUrl || "").startsWith("muse-sidechat:") || t.id.startsWith("web-") ? " · 旁聊" : " · 主聊天") : ""}</div>
                 </button>
                 <button class="mini-link-btn danger" data-delete-topic-id="${escapeHtml(t.id)}" type="button" title="${tHtml("删除话题")}">×</button>
               </div>

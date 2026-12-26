@@ -19100,3 +19100,13 @@ html[data-theme="dark"] .pool-warn-hint {
 
 .wx-mobile .direct-topics-popover { background: var(--wx-mob-surface, #ffffff); border: 1px solid var(--wx-mob-divider, #e2e8f0); box-shadow: 0 16px 40px rgba(0,0,0,.28); border-radius: 14px; }
 :root[data-theme="dark"] .wx-mobile .direct-topics-popover { background: #141d38; border-color: #2b3f7d; }
+
+/* FORK contacts match message card + solid popover + kind pill */
+.wx-mobile .account-alias-row .proxy-status-icon { display: none !important; }
+.wx-mobile .account-alias-row .lightweight-pill { display: inline-flex !important; }
+.wx-mobile .account-quota-strip { padding: 2px 12px 8px 59px; }
+.wx-mobile .direct-topics-popover { background: #ffffff !important; opacity: 1; backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-theme="dark"] .wx-mobile .direct-topics-popover { background: #141d38 !important; }
+.topic-kind-pill { font-size: 10.5px; color: #fff; padding: 1px 7px; border-radius: 99px; vertical-align: 1px; }
+.topic-kind-pill.side { background: #07c160; }
+.topic-kind-pill.main { background: #9ca3af; }
