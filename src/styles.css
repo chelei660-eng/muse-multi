@@ -19152,3 +19152,12 @@ html[data-theme="dark"] .pool-warn-hint {
 
 /* FORK new-side-chat toast under avatar */
 .wx-top-toast.under-avatar { left: auto !important; right: 6px !important; top: calc(env(safe-area-inset-top, 0px) + 108px) !important; transform: none !important; max-width: 46vw; }
+
+/* FORK keyboard: keep header visible, compress message area */
+:root.ios-kb-open .wx-mobile,
+:root.ios-kb-open .mobile-shell .inline-modal.direct-fullscreen-overlay {
+  top: 0 !important;
+  bottom: auto !important;
+  height: var(--ios-vv-height, 100%) !important;
+  max-height: var(--ios-vv-height, 100%) !important;
+}
