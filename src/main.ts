@@ -18435,7 +18435,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
               <div class="direct-topic-meta">${tHtml("进行中 · {0} 条消息", allMessages.length + (state.historyStarts?.[owner] ?? 0))}</div>
             </div>
             ${cfg.providerId === "muse" ? `<button class="mini-link-btn" data-rename-topic-id="__current__" data-rename-topic-title="${escapeHtml(activeTopicTitle)}" type="button" title="${tHtml("修改标题")}">✎</button>` : ""}
-            ${allMessages.length > 0 ? `<button class="mini-link-btn danger" data-delete-topic-id="__current__" type="button" title="${tHtml("清空当前对话记录")}">${tHtml("清空")}</button>` : ""}
+            ${allMessages.length > 0 && currentKindLabel !== "主聊天" ? `<button class="mini-link-btn danger" data-delete-topic-id="__current__" type="button" title="${tHtml("清空当前对话记录")}">${tHtml("清空")}</button>` : ""}
           </div>
           ${archivedTopics.length === 0 ? `<div class="direct-topic-item"><div class="direct-topic-meta">${tHtml("暂无归档，点「新旁聊」后旧聊天会出现在这里")}</div></div>` : ""}
           ${archivedTopics
@@ -18447,7 +18447,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
                   <div class="direct-topic-meta">${tHtml("{0} · {1} 条消息", formatShortTime(t.updatedAtMs), t.messages.length + (state.historyStarts?.[`direct:${draftKey}:${t.id}`] ?? 0))}${cfg.providerId === "muse" ? ((t.threadUrl || "").startsWith("muse-sidechat:") || t.id.startsWith("web-") ? " · 旁聊" : " · 主聊天") : ""}</div>
                 </button>
                 ${cfg.providerId === "muse" ? `<button class="mini-link-btn" data-rename-topic-id="${escapeHtml(t.id)}" data-rename-topic-title="${escapeHtml(t.title)}" type="button" title="${tHtml("修改标题")}">✎</button>` : ""}
-                <button class="mini-link-btn danger" data-delete-topic-id="${escapeHtml(t.id)}" type="button" title="${tHtml("删除话题")}">×</button>
+                ${t.title === "主聊天" ? "" : `<button class="mini-link-btn danger" data-delete-topic-id="${escapeHtml(t.id)}" type="button" title="${tHtml("删除话题")}">×</button>`}
               </div>
             `
             )
