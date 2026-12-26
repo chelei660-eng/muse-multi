@@ -227,6 +227,9 @@ fn find_avatar_url(v: &Value, depth: usize) -> Option<String> {
             if s.starts_with("https://") || s.starts_with("http://") || s.starts_with("data:image/") {
               return Some(s.to_string());
             }
+            if s.starts_with('/') && s.len() > 3 {
+              return Some(format!("{MUSE_ORIGIN}{s}"));
+            }
           }
           if let Some(found) = find_avatar_url(val, depth + 1) { return Some(found); }
         }
@@ -914,7 +917,16 @@ pub async fn fetch_account_status(
       if let Ok(v) = serde_json::from_str::<Value>(&text) {
         avatar_url = find_avatar_url(&v, 0);
         if let Some(obj) = v.as_object() {
-          avatar_diag = format!("auth字段:{}", obj.keys().cloned().collect::<Vec<_>>().join(","));
+          let mut parts: Vec<String> = Vec::new();
+          for (k, val) in obj {
+            if k == "access_token" { continue; }
+            match val {
+              Value::Object(inner) => parts.push(format!("{k}[{}]", inner.keys().cloned().collect::<Vec<_>>().join(","))),
+              Value::String(s) if s.len() < 80 => parts.push(format!("{k}={s}")),
+              _ => parts.push(k.clone()),
+            }
+          }
+          avatar_diag = parts.join(" ");
         }
       }
     }
