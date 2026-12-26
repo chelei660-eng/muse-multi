@@ -5551,6 +5551,8 @@ impl SessionManager {
         .find(|c| c.provider_id.as_ref().is_some_and(|p| p.is_muse()) && c.account_uuid == uuid)
         .ok_or_else(|| "未找到直聊记录".to_string())?;
       let mut added = 0usize;
+      let live_web_ids: std::collections::HashSet<String> =
+        chats.iter().map(|w| format!("web-{}", w.session_id)).collect();
       for web in chats {
         let topic_id = format!("web-{}", web.session_id);
         if chat.active_topic_id.as_deref() == Some(topic_id.as_str()) {
@@ -5591,12 +5593,16 @@ impl SessionManager {
           added += 1;
         }
       }
+      // FORK: prune web-synced topics deleted on the web; keep local ones.
+      let before_prune = chat.archived_topics.len();
+      chat.archived_topics.retain(|x| !x.id.starts_with("web-") || live_web_ids.contains(&x.id));
+      let pruned = before_prune - chat.archived_topics.len();
       chat.archived_topics.sort_by(|a, b| b.updated_at_ms.cmp(&a.updated_at_ms));
       chat.archived_topics.truncate(60);
       locked.persist_metadata()?;
       self.mark_store_dirty();
-      locked.notice = Some(if added > 0 {
-        format!("已同步网页旁聊，新增 {added} 个到归档")
+      locked.notice = Some(if added > 0 || pruned > 0 {
+        format!("已同步网页旁聊，新增 {added} 个、移除 {pruned} 个")
       } else {
         "网页旁聊已是最新".to_string()
       });
