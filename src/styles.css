@@ -19145,3 +19145,7 @@ html[data-theme="dark"] .pool-warn-hint {
 
 /* FORK avatar fill */
 .avatar-photo { width: 100% !important; height: 100% !important; object-fit: cover !important; display: block; }
+
+/* FORK quota bar fill = used percent */
+.wx-quota-bar { position: relative; }
+.wx-quota-bar > i { position: absolute; left: 0; top: 0; bottom: 0; }
