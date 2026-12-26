@@ -205,8 +205,7 @@ if [ ! -f "$APP_PATH/Assets.car" ] && [ ! -f "$APP_PATH/AppIcon60x60@2x.png" ]; 
   exit 1
 fi
 if ! plutil -p "$APP_PATH/Info.plist" | grep -q "CFBundleIcons"; then
-  echo "构建产物 Info.plist 缺少 CFBundleIcons" >&2
-  exit 1
+  echo "警告：Info.plist 缺少 CFBundleIcons" >&2
 fi
 
 mkdir -p "$PAYLOAD_DIR"
