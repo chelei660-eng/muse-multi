@@ -19137,3 +19137,6 @@ html[data-theme="dark"] .pool-warn-hint {
 
 /* FORK toast wrap for diagnostics */
 .wx-toast, .toast, .notice-toast { white-space: normal !important; height: auto !important; max-height: 40vh; overflow-y: auto; }
+
+.wx-top-toast { white-space: normal !important; height: auto !important; max-height: 42vh; overflow-y: auto; }
+.wx-top-toast * { white-space: normal !important; text-overflow: clip !important; }
