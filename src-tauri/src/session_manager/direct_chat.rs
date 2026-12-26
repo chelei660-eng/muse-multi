@@ -5837,7 +5837,7 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
     let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
-    if clear_memory && provider_id.is_muse() {
+    if provider_id.is_muse() {
       let (proxy_url, sid) = {
         let locked = self.inner.lock().await;
         let acc = locked.store.accounts.iter().find(|a| a.provider_id.is_muse() && a.uuid == uuid).cloned();
@@ -5860,7 +5860,10 @@ impl SessionManager {
         let key = AccountKey { provider_id: ProviderId::muse(), uuid: uuid.clone() };
         let cookie = self.read_protocol_cookie_header_for_key(app, &key).await.unwrap_or_default();
         if !cookie.trim().is_empty() {
-          let _ = self.send_muse_side_chat_with_tracking(&key, &format!("id:{sid}"), proxy_url.as_ref(), &cookie, "/clear 删除这个旁聊的聊天记忆，不写入长期记忆", &[], None, None).await;
+          if clear_memory {
+            let _ = self.send_muse_side_chat_with_tracking(&key, &format!("id:{sid}"), proxy_url.as_ref(), &cookie, "/clear 删除这个旁聊的聊天记忆，不写入长期记忆", &[], None, None).await;
+          }
+          let _ = crate::protocol_muse::delete_side_chat_session(proxy_url.as_ref(), &cookie, &sid).await;
         }
       }
     }

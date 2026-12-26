@@ -8783,6 +8783,28 @@ pub async fn fetch_web_side_chats(
 }
 
 // FORK: rename a web side chat session.
+pub async fn delete_side_chat_session(
+  proxy_url: Option<&url::Url>,
+  cookie_header: &str,
+  session_id: &str,
+) -> Result<(), String> {
+  if cookie_header.trim().is_empty() { return Err("缺少 Cookie".to_string()); }
+  let client = build_protocol_http_client(proxy_url, 30)?;
+  let mut conn = match connect_muse_noise(&client, proxy_url, cookie_header).await {
+    ProtocolOutcome::Ok(c) => c,
+    ProtocolOutcome::NeedsAuth(m) => return Err(m),
+    ProtocolOutcome::FallbackWebView(m) => return Err(m),
+    ProtocolOutcome::NeedsApproval { .. } => return Err("需要授权确认".to_string()),
+  };
+  let body = serde_json::json!({ "session_id": session_id }).to_string();
+  for path in ["/session/delete", "/session/archive", "/chat/delete"] {
+    if let Ok((st, _)) = conn.unary_json(SERVICE_DAEMON, "POST", path, body.as_bytes(), Duration::from_secs(10)).await {
+      if (200..300).contains(&st) { return Ok(()); }
+    }
+  }
+  Err("网页删除接口未确认".to_string())
+}
+
 pub async fn rename_side_chat_session(
   proxy_url: Option<&url::Url>,
   cookie_header: &str,
