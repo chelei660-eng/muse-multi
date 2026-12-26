@@ -5636,11 +5636,8 @@ impl SessionManager {
       chat.archived_topics.truncate(60);
       locked.persist_metadata()?;
       self.mark_store_dirty();
-      locked.notice = Some(if added > 0 || pruned > 0 {
-        format!("已同步网页旁聊，新增 {added} 个、移除 {pruned} 个")
-      } else {
-        "网页旁聊已是最新".to_string()
-      });
+      let _ = (added, pruned);
+      locked.notice = None;
       Self::snapshot_from_locked(&locked)
     };
     self.emit_snapshot(app, &snap);
