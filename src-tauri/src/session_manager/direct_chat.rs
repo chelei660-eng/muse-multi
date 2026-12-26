@@ -5635,7 +5635,9 @@ impl SessionManager {
         let sentinel_match = chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"))
           && !chat.messages.is_empty()
           && web.messages.iter().any(|(r, c, _)| r == "user" && chat.messages.iter().any(|m| m.role == "user" && m.content.trim() == c.trim()));
-        if sentinel_match {
+        let title_match = chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:"))
+          && chat.active_topic_title.as_deref().is_some_and(|t| t.trim() == web.title.trim() && t != "新旁聊");
+        if sentinel_match || title_match {
           chat.thread_url = Some(format!("muse-sidechat:id:{}", web.session_id));
         }
         if chat.thread_url.as_deref() == Some(format!("muse-sidechat:id:{}", web.session_id).as_str())
