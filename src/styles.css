@@ -19110,3 +19110,7 @@ html[data-theme="dark"] .pool-warn-hint {
 .topic-kind-pill { font-size: 10.5px; color: #fff; padding: 1px 7px; border-radius: 99px; vertical-align: 1px; }
 .topic-kind-pill.side { background: #07c160; }
 .topic-kind-pill.main { background: #9ca3af; }
+
+/* FORK contacts layout per user mockup: full-width quota, globe kept */
+.wx-mobile .account-alias-row .proxy-status-icon { display: inline-flex !important; }
+.wx-mobile .account-quota-strip { padding: 2px 12px 8px; }
