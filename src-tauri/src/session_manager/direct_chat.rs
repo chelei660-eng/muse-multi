@@ -1117,11 +1117,9 @@ impl SessionManager {
           self.refresh_account_cookie_expiry(app, key.clone(), emit_notice).await;
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
+          let _ = avatar_diag;
           if emit_notice {
-            locked.notice = Some(match avatar_diag {
-              Some(d) => format!("已同步额度 · 头像诊断 {d}"),
-              None => "已同步 Muse 轻量协议状态与额度".to_string(),
-            });
+            locked.notice = None;
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
