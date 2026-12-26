@@ -2077,10 +2077,11 @@ function attachMediaToGroupComposer(
 
 let directTopicsOpen = false;
 const webSideChatSyncAt = new Map<string, number>();
+let webSideChatEnteredUuid = "";
 // FORK: realtime web side-chat sync while a Muse direct chat is open.
 setInterval(() => {
   if (document.visibilityState !== "visible") return;
-  if (modal.kind !== "cue-auth" || (modal.providerId ?? "cue") !== "muse") return;
+  if (modal.kind !== "cue-auth" || (modal.providerId ?? "cue") !== "muse") { webSideChatEnteredUuid = ""; return; }
   const uuid = modal.uuid;
   if (Date.now() - (webSideChatSyncAt.get(uuid) ?? 0) < 60_000) return;
   webSideChatSyncAt.set(uuid, Date.now());
@@ -29652,7 +29653,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         webSideChatSyncAt.set(activeCueUuid, Date.now());
       });
     });
-    if (activeDirectPid === "muse" && Date.now() - (webSideChatSyncAt.get(activeCueUuid) ?? 0) > 60_000) {
+    if (activeDirectPid === "muse" && webSideChatEnteredUuid !== activeCueUuid) {
+      webSideChatEnteredUuid = activeCueUuid;
       webSideChatSyncAt.set(activeCueUuid, Date.now());
       void invoke<ManagerSnapshot>("sync_muse_web_side_chats", { uuid: activeCueUuid })
         .then((snap) => { snapshot = snap; rerenderPreservingScroll(); })
