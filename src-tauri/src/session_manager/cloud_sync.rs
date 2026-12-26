@@ -4124,6 +4124,7 @@ impl SessionManager {
                   active_topic_title: None,
                   archived_topics: Vec::new(),
                   messages: Vec::new(),
+            deleted_web_session_ids: Vec::new(),
                 });
                 locked.store.cue_direct_chats.len() - 1
               });
@@ -4391,6 +4392,7 @@ impl SessionManager {
                   active_topic_title: None,
                   archived_topics: Vec::new(),
                   messages: Vec::new(),
+            deleted_web_session_ids: Vec::new(),
                 });
                 locked.store.cue_direct_chats.len() - 1
               });

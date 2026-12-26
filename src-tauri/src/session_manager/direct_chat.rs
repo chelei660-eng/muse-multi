@@ -1446,6 +1446,7 @@ impl SessionManager {
                       active_topic_title: None,
                       archived_topics: Vec::new(),
                       messages: Vec::new(),
+            deleted_web_session_ids: Vec::new(),
                     });
                     store_dirty = true;
                   }
@@ -1551,6 +1552,7 @@ impl SessionManager {
                       active_topic_title: None,
                       archived_topics: Vec::new(),
                       messages: Vec::new(),
+            deleted_web_session_ids: Vec::new(),
                     });
                   }
                 }
@@ -2072,6 +2074,7 @@ impl SessionManager {
             active_topic_title: None,
             archived_topics: Vec::new(),
             messages: Vec::new(),
+            deleted_web_session_ids: Vec::new(),
           });
           locked.store.cue_direct_chats.len() - 1
         });
@@ -5577,6 +5580,7 @@ impl SessionManager {
           active_topic_title: None,
           archived_topics: Vec::new(),
           messages: Vec::new(),
+            deleted_web_session_ids: Vec::new(),
         });
       }
       let chat = locked.store.cue_direct_chats.iter_mut()
@@ -5622,6 +5626,10 @@ impl SessionManager {
       let live_web_ids: std::collections::HashSet<String> =
         chats.iter().map(|w| format!("web-{}", w.session_id)).collect();
       for web in chats {
+        if chat.deleted_web_session_ids.contains(&web.session_id) {
+          chat.archived_topics.retain(|x| x.id != format!("web-{}", web.session_id));
+          continue;
+        }
         let topic_id = format!("web-{}", web.session_id);
         // FORK: active side-chat title follows web auto title; bind sentinel by content match.
         let sentinel_match = chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:") && !u.starts_with("muse-sidechat:id:"))
@@ -5862,6 +5870,14 @@ impl SessionManager {
         c.provider_id.as_ref().unwrap_or(&ProviderId::cue()) == &provider_id
           && c.account_uuid == uuid
       }) {
+        let deleted_sid = if topic_id == "__current__" {
+          chat.thread_url.clone().and_then(|u| u.strip_prefix("muse-sidechat:id:").map(str::to_string))
+        } else {
+          topic_id.strip_prefix("web-").map(str::to_string).or_else(|| chat.archived_topics.iter().find(|x| x.id == topic_id).and_then(|x| x.thread_url.clone()).and_then(|u| u.strip_prefix("muse-sidechat:id:").map(str::to_string)))
+        };
+        if let Some(sid) = deleted_sid {
+          if !chat.deleted_web_session_ids.contains(&sid) { chat.deleted_web_session_ids.push(sid); }
+        }
         if topic_id == "__current__" {
           chat.messages.clear();
           chat.thread_url = Some(format!("muse-sidechat:Muse多开旁聊 {}", &uuid::Uuid::new_v4().simple().to_string()[..8]));

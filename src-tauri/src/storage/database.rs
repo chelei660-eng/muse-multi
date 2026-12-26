@@ -230,7 +230,7 @@ impl Writer<'_> {
         provider_id: chat.provider_id.clone(), account_uuid: chat.account_uuid.clone(),
         thread_url: chat.thread_url.clone(), last_remote_event_id: chat.last_remote_event_id.clone(),
         active_topic_id: chat.active_topic_id.clone(), active_topic_title: chat.active_topic_title.clone(),
-        archived_topics: Vec::new(), messages: Vec::new(),
+        archived_topics: Vec::new(), messages: Vec::new(), deleted_web_session_ids: chat.deleted_web_session_ids.clone(),
       };
       self.put("conversations", "", &id, position, &head)?;
       self.messages(direct_owner(&id, chat.active_topic_id.as_deref()), &chat.messages, DIRECT_WINDOW)?;

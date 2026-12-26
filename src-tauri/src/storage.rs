@@ -1821,6 +1821,8 @@ pub struct CueDirectChatRecord {
   pub archived_topics: Vec<DirectChatTopic>,
   #[serde(default)]
   pub messages: Vec<GroupChatMessage>,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub deleted_web_session_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
