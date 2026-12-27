@@ -1016,7 +1016,6 @@ final class AccountWebViewController: UIViewController, WKNavigationDelegate, WK
     probeTimer = nil
     closePopupWebView()
     cancelAllDownloads()
-    mainWebView?.stopLoading()
     if presentingViewController != nil {
       dismiss(animated: true)
     }
