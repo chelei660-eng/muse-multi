@@ -414,7 +414,6 @@ public class AccountSessionPlugin: Plugin {
         wv.scrollView.scrollIndicatorInsets = .zero
       }
       wv.scrollView.bounces = false
-      wv.scrollView.isScrollEnabled = false
       Self.applyShellBackgroundColor(bgColor, to: wv)
 
       if let superview = wv.superview {
