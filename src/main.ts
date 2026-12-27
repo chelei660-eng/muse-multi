@@ -36105,9 +36105,7 @@ async function bootstrap(): Promise<void> {
       window.setTimeout(handleRotateOrResize, 120);
       window.setTimeout(handleRotateOrResize, 350);
     });
-    document.addEventListener("focusin", () => {
-      window.setTimeout(syncIosViewport, 80);
-    });
+    document.addEventListener("focusin", () => { syncIosViewport(); [16,50,100,200,350].forEach(ms=>window.setTimeout(syncIosViewport,ms)); });
     document.addEventListener("focusout", () => {
       window.setTimeout(handleRotateOrResize, 60);
     });
