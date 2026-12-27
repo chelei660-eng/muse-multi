@@ -5692,13 +5692,15 @@ impl SessionManager {
       let pruned = before_prune - chat.archived_topics.len();
       if chat.thread_url.as_deref().is_some_and(|u| u.starts_with("muse-sidechat:")) {
         let active_texts: Vec<String> = chat.messages.iter().map(|m| m.content.trim().to_string()).filter(|t| !t.is_empty()).collect();
-        let mut bound: Option<String> = None;
+        let mut bound: Option<(String,String)> = None;
+        let at = chat.active_topic_title.clone().unwrap_or_default();
+        let cur = chat.thread_url.clone().unwrap_or_default();
         chat.archived_topics.retain(|x| {
-          let overlap = x.messages.iter().any(|m| active_texts.contains(&m.content.trim().to_string())) || (x.messages.len()==chat.messages.len() && x.updated_at_ms > now_ms().saturating_sub(600_000));
-          if overlap { bound = x.thread_url.clone(); }
+          let overlap = x.thread_url.as_deref()==Some(cur.as_str()) || x.messages.iter().any(|m| active_texts.contains(&m.content.trim().to_string())) || (!at.trim().is_empty() && at.trim()!="新旁聊" && x.title.trim()==at.trim()) || (x.messages.len()==chat.messages.len() && x.updated_at_ms > now_ms().saturating_sub(600_000));
+          if overlap { bound = x.thread_url.clone().map(|tu| (tu, x.title.clone())); }
           !overlap
         });
-        if let Some(tu) = bound { chat.thread_url = Some(tu); }
+        if let Some((tu,title)) = bound { chat.thread_url = Some(tu); chat.active_topic_title = Some(title); }
       }
       chat.archived_topics.sort_by(|a, b| b.updated_at_ms.cmp(&a.updated_at_ms));
       chat.archived_topics.truncate(60);
