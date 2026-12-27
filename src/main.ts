@@ -36026,7 +36026,7 @@ async function bootstrap(): Promise<void> {
           if (msgEl && msgEl.clientHeight > 0) {
             const key = msgEl.dataset.chatScrollKey;
             const saved = key ? chatScrollStates[key] : undefined;
-            if (!saved || saved.atBottom) {
+            if (true) {
               setChatScrollTopProgrammatically(msgEl, msgEl.scrollHeight, true);
             }
           }
