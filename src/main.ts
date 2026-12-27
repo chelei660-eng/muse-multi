@@ -36075,7 +36075,7 @@ async function bootstrap(): Promise<void> {
       const keyboardVisible = hasEditableFocus && vv.height < window.innerHeight - 120;
       if (keyboardVisible) {
         const zoom = parseFloat(document.documentElement.style.zoom || "1") || 1;
-        document.documentElement.classList.add("ios-kb-open"); if(window.scrollY>0) window.scrollTo(0,0);
+        document.documentElement.classList.add("ios-kb-open"); window.scrollTo(0,0); document.documentElement.scrollTop=0; document.body.scrollTop=0; requestAnimationFrame(()=>window.scrollTo(0,0));
         document.documentElement.style.setProperty(
           "--ios-vv-height",
           `${Math.round(vv.height / zoom)}px`
