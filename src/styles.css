@@ -19167,3 +19167,4 @@ html[data-theme="dark"] .pool-warn-hint {
 html,body { overflow:hidden !important; height:100% !important; }
 :root.ios-kb-open body { position:fixed !important; inset:0 !important; }
 :root.ios-kb-open .mobile-shell .inline-modal.direct-fullscreen-overlay { top:0 !important; transform:none !important; }
+:root.ios-kb-open .wx-mobile, :root.ios-kb-open .mobile-shell .inline-modal.direct-fullscreen-overlay, :root.ios-kb-open .direct-fullscreen-overlay { top: var(--ios-vv-top,0px) !important; }
