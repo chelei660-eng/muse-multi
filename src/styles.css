@@ -19162,3 +19162,4 @@ html[data-theme="dark"] .pool-warn-hint {
   max-height: var(--ios-vv-height, 100%) !important;
 }
 :root.ios-kb-open .cue-direct-composer { padding-bottom: 60px !important; }
+:root.ios-kb-open .wx-mob-chat-header { position: sticky !important; top: 0 !important; z-index: 50 !important; background: var(--wx-mob-surface,#fff) !important; }
