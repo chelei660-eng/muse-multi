@@ -19163,3 +19163,4 @@ html[data-theme="dark"] .pool-warn-hint {
 }
 :root.ios-kb-open .cue-direct-composer { padding-bottom: 60px !important; }
 :root.ios-kb-open .wx-mob-chat-header { position: sticky !important; top: 0 !important; z-index: 50 !important; background: var(--wx-mob-surface,#fff) !important; }
+:root.ios-kb-open .direct-fullscreen-overlay { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: var(--ios-vv-height,100%) !important; overflow: hidden !important; }
