@@ -18557,6 +18557,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
             ${attachTrayHtml}
             <textarea
               id="cue-direct-input"
+              enterkeyhint="send"
               class="group-chat-input"
               rows="1"
               placeholder="${escapeHtml(inputPlaceholder)}"
