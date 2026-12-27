@@ -19161,3 +19161,4 @@ html[data-theme="dark"] .pool-warn-hint {
   height: var(--ios-vv-height, 100%) !important;
   max-height: var(--ios-vv-height, 100%) !important;
 }
+:root.ios-kb-open .cue-direct-composer { padding-bottom: 60px !important; }
