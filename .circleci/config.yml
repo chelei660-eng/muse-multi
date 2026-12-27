@@ -1,0 +1,28 @@
+version: 2.1
+jobs:
+  build-ios:
+    macos:
+      xcode: 16.2.0
+    resource_class: macos.m1.medium.gen1
+    steps:
+      - checkout
+      - run:
+          name: Install tools
+          command: |
+            brew install node@22 go xcodegen libimobiledevice cocoapods
+            echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> $BASH_ENV
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+            source $HOME/.cargo/env
+            rustup target add aarch64-apple-ios
+            echo 'source $HOME/.cargo/env' >> $BASH_ENV
+      - run:
+          name: Build IPA
+          command: |
+            npm ci
+            bash scripts/build-ios-ipa.sh
+      - store_artifacts:
+          path: src-tauri/target/ios/account-manager-ios-unsigned.ipa
+workflows:
+  ios:
+    jobs:
+      - build-ios
