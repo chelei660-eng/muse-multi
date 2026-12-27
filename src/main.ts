@@ -34126,7 +34126,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         const cur = cueDirectDrafts[key] ?? "";
         cueDirectDrafts[key] = cur.trim() ? `${cur}\n\n${snippet}` : snippet;
       }
-      await setModal({ kind: "none" });
+      await closeCurrentModal();
     });
   });
   document.querySelector<HTMLInputElement>("#note-title-input")?.addEventListener("input", (ev) => {
