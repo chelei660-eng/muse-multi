@@ -2586,7 +2586,6 @@ async fn export_sync_bundle(
   account_keys: Option<Vec<String>>,
   include_full_config: Option<bool>,
 ) -> Result<ExportSyncBundleResponse, String> {
-  return Err("精简版已禁用此功能（防登录态外泄）".to_string()); // FORK
   if webview.label() != "manager" {
     return Err("仅账号管理页可以导出同步备份".to_string());
   }
@@ -2611,7 +2610,6 @@ async fn import_sync_bundle(
   include_proxy: Option<bool>,
   include_full_config: Option<bool>,
 ) -> Result<ImportSyncBundleResponse, String> {
-  return Err("精简版已禁用此功能（防登录态外泄）".to_string()); // FORK
   if webview.label() != "manager" {
     return Err("仅账号管理页可以导入同步备份".to_string());
   }

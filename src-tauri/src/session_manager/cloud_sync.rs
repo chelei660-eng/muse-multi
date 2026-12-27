@@ -2096,16 +2096,17 @@ impl SessionManager {
     account_keys: Option<Vec<String>>,
     include_full_config: bool,
   ) -> Result<crate::sync_bundle::ExportSyncBundleResponse, String> {
-    let (payload, cookie_account_count) = self
+    let (mut payload, cookie_account_count) = self
       .build_sync_bundle_payload(
         app,
-        include_proxy,
+        false,
         account_keys.as_deref(),
         true,
-        include_full_config,
+        false,
         true,
       )
       .await?;
+    sanitize_lan_sync_payload(&mut payload);
     let account_count = payload.accounts.len();
     let bundle_json = Self::encrypt_sync_bundle_async(payload, passphrase.clone()).await?;
     if bundle_json.len() > crate::sync_bundle::MAX_SYNC_BODY_BYTES {
@@ -2160,9 +2161,10 @@ impl SessionManager {
     include_proxy: bool,
     include_full_config: bool,
   ) -> Result<ImportSyncBundleResponse, String> {
-    let payload = Self::decrypt_sync_bundle_async(bundle_json, passphrase).await?;
+    let mut payload = Self::decrypt_sync_bundle_async(bundle_json, passphrase).await?;
+    sanitize_lan_sync_payload(&mut payload);
     self
-      .apply_sync_bundle(app, payload, include_proxy, include_full_config)
+      .apply_sync_bundle(app, payload, false, false)
       .await
   }
 

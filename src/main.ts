@@ -12520,6 +12520,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             <button id="sync-close-x-btn" class="ghost-icon-btn modal-close-x" type="button" aria-label="${tHtml("关闭")}" title="${tHtml("关闭")}" ${busyAny ? "disabled" : ""}>${ICON_WIN_CLOSE}</button>
           </div>
           <div class="sync-tabs">
+            <button id="sync-tab-file" class="sync-tab-btn ${modal.tab === "file" ? "active" : ""}" type="button" ${busyAny ? "disabled" : ""}>${tHtml("备份 / 恢复")}</button>
             <button id="sync-tab-lan" class="sync-tab-btn ${modal.tab === "lan" ? "active" : ""}" type="button" ${busyAny ? "disabled" : ""}>${tHtml("扫码 / 局域网")}</button>
 
           </div>
@@ -26954,6 +26955,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     modal.error = undefined;
   });
 
+  document.querySelector("#sync-tab-file")?.addEventListener("click", () => { if (modal.kind !== "sync") return; modal.tab = "file"; modal.error = undefined; render(); });
   document.querySelector("#sync-tab-lan")?.addEventListener("click", () => {
     if (modal.kind !== "sync") return;
     modal.tab = "lan";
