@@ -5694,7 +5694,7 @@ impl SessionManager {
         let active_texts: Vec<String> = chat.messages.iter().map(|m| m.content.trim().to_string()).filter(|t| !t.is_empty()).collect();
         let mut bound: Option<String> = None;
         chat.archived_topics.retain(|x| {
-          let overlap = x.messages.iter().any(|m| active_texts.contains(&m.content.trim().to_string()));
+          let overlap = x.messages.iter().any(|m| active_texts.contains(&m.content.trim().to_string())) || (x.messages.len()==chat.messages.len() && x.updated_at_ms > now_ms().saturating_sub(600_000));
           if overlap { bound = x.thread_url.clone(); }
           !overlap
         });
