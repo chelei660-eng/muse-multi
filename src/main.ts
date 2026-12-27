@@ -36025,7 +36025,7 @@ async function bootstrap(): Promise<void> {
           const msgEl = scope.querySelector<HTMLElement>(".group-messages[data-chat-scroll-key]");
           if (msgEl && msgEl.clientHeight > 0) {
             const key = msgEl.dataset.chatScrollKey;
-            const saved = key ? chatScrollStates[key] : undefined;
+            void (key ? chatScrollStates[key] : undefined);
             if (true) {
               setChatScrollTopProgrammatically(msgEl, msgEl.scrollHeight, true);
             }
