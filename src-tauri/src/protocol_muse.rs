@@ -946,7 +946,7 @@ pub async fn fetch_account_status(
       }
     }
   }
-  if avatar_url.is_none() {
+  if true {
     // FORK: identity carries avatar workspace paths (image + video variants).
     if let ProtocolOutcome::Ok(mut conn) = connect_muse_noise(&client, proxy_url, cookie_header).await {
       if let Ok((st, val)) = conn.unary_json(SERVICE_DAEMON, "GET", "/api/identity", &[], Duration::from_secs(10)).await {
