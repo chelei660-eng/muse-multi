@@ -2102,6 +2102,7 @@ setInterval(() => {
     })
     .catch(() => undefined);
 }, 10_000);
+window.addEventListener("resize",()=>{document.querySelectorAll<HTMLElement>(".group-messages[data-chat-scroll-key]").forEach(el=>{const k=el.dataset.chatScrollKey;if(k&&(chatScrollStates[k]?.atBottom??true)&&el.dataset.userScrolled!=="1")setChatScrollTopProgrammatically(el,el.scrollHeight,true);});});
 let avatarSyncAt = 0;
 setInterval(() => {
   if (document.visibilityState !== "visible" || !snapshot) return;
