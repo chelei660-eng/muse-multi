@@ -2103,12 +2103,7 @@ setInterval(() => {
     .catch(() => undefined);
 }, 10_000);
 window.addEventListener("resize",()=>{document.querySelectorAll<HTMLElement>(".group-messages[data-chat-scroll-key]").forEach(el=>{const k=el.dataset.chatScrollKey;if(k&&(chatScrollStates[k]?.atBottom??true)&&el.dataset.userScrolled!=="1")setChatScrollTopProgrammatically(el,el.scrollHeight,true);});});
-let swipeX=0,swipeY=0,swiping=false;
-document.addEventListener("touchstart",(e:any)=>{const t=e.touches[0];swipeX=t.clientX;swipeY=t.clientY;swiping=t.clientX<60&&!!document.querySelector(".mobile-chat-back-btn");},{passive:true});
-document.addEventListener("touchmove",(e:any)=>{if(!swiping)return;const t=e.touches[0];const dx=t.clientX-swipeX,dy=Math.abs(t.clientY-swipeY);const el=(document.querySelector(".mobile-chat-back-btn")?.closest(".inline-modal") as HTMLElement)||document.body;if(el&&dx>0&&dy<80){e.preventDefault();{el.style.transform=`translateX(${dx}px)`;el.style.transition="none";}}},{passive:false});
-document.addEventListener("click",(e:any)=>{if(Math.abs((e.clientX||0)-swipeX)>10&&swipeX<60){e.preventDefault();e.stopPropagation();}},true);
-document.addEventListener("touchcancel",(_e:any)=>{swiping=false;const el=(document.querySelector(".mobile-chat-back-btn")?.closest(".inline-modal") as HTMLElement);if(el)el.style.transform="";},{passive:true});
-document.addEventListener("touchend",(e:any)=>{if(!swiping)return;swiping=false;const t=e.changedTouches[0];const dx=t.clientX-swipeX;const el=(document.querySelector(".mobile-chat-back-btn")?.closest(".inline-modal") as HTMLElement)||document.body;if(el){el.style.transition="transform .25s ease";if(dx>10){el.style.transform="translateX(100%)";(document.activeElement as HTMLElement)?.blur();setTimeout(()=>{(document.querySelector(".mobile-chat-back-btn") as HTMLElement)?.click();(document.querySelector("#mobile-group-back-btn") as HTMLElement)?.click();el.style.transform="";},200);}else el.style.transform="";}},{passive:true});
+setInterval(()=>{const back=document.querySelector(".mobile-chat-back-btn") as HTMLElement;let btn=document.getElementById("float-back-btn");if(back&&!btn){btn=document.createElement("button");btn.id="float-back-btn";btn.textContent="←";btn.style.cssText="position:fixed;right:16px;bottom:110px;width:40px;height:40px;border-radius:50%;background:#286eff;color:#fff;border:none;font-size:20px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2)";btn.onclick=()=>{(document.activeElement as HTMLElement)?.blur();back.click();};document.body.appendChild(btn);}if(!back&&btn)btn.remove();},500);
 let avatarSyncAt = 0;
 setInterval(() => {
   if (document.visibilityState !== "visible" || !snapshot) return;
