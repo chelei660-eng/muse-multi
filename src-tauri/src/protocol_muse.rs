@@ -974,7 +974,7 @@ pub async fn fetch_account_status(
           }
         }
         let root = find_root(&val, 0).cloned().unwrap_or(val.clone());
-        let mut diag = format!("identity:{st}");
+        let mut diag = format!("identity:{st} keys:{}", val.as_object().map(|o|o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default());
         for (key, is_light) in [("darkmode_image_path", false), ("image_path", true)] {
           if let Some(path) = root.get(key).and_then(|v| v.as_str()) {
             if let Some((bytes, _)) = conn.fetch_daemon_file_bytes(path, 4 * 1024 * 1024, false).await {
