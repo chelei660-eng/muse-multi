@@ -535,7 +535,8 @@ public class AccountSessionPlugin: Plugin {
           let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
           if let bottom = self.hostBottomConstraint {
             bottom.constant = -self.keyboardHeight
-            UIView.animate(withDuration: duration) { wv.superview?.layoutIfNeeded() }
+            let curveRaw = (note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? NSNumber)?.uintValue ?? 7
+            UIView.animate(withDuration: duration, delay: 0, options: UIView.AnimationOptions(rawValue: curveRaw << 16)) { wv.superview?.layoutIfNeeded() }
           } else {
             self.relayoutHostWebView(notifyResize: true)
           }
