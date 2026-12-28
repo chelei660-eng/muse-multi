@@ -322,6 +322,9 @@ public class AccountSessionPlugin: Plugin {
   private var hostWebViewConstraints: [NSLayoutConstraint] = []
   private var orientationObserver: NSObjectProtocol?
   private var activeObserver: NSObjectProtocol?
+  private var keyboardObserver: NSObjectProtocol?
+  private var hostBottomConstraint: NSLayoutConstraint?
+  private var keyboardHeight: CGFloat = 0
   private var cookieOpQueue: [(@escaping () -> Void) -> Void] = []
   private var cookieOpRunning = false
   private var lastHostReloadAt: TimeInterval = 0
@@ -376,6 +379,9 @@ public class AccountSessionPlugin: Plugin {
     if let observer = activeObserver {
       NotificationCenter.default.removeObserver(observer)
     }
+    if let observer = keyboardObserver {
+      NotificationCenter.default.removeObserver(observer)
+    }
   }
 
   private static func shellBackgroundColor(themeOverride: String? = nil) -> UIColor {
@@ -425,11 +431,12 @@ public class AccountSessionPlugin: Plugin {
           wv.translatesAutoresizingMaskIntoConstraints = false
           let constraints = [
             wv.topAnchor.constraint(equalTo: superview.topAnchor),
-            wv.bottomAnchor.constraint(equalTo: superview.bottomAnchor),
+            wv.bottomAnchor.constraint(equalTo: superview.bottomAnchor, constant: -self.keyboardHeight),
             wv.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
             wv.trailingAnchor.constraint(equalTo: superview.trailingAnchor)
           ]
           NSLayoutConstraint.activate(constraints)
+          self.hostBottomConstraint = constraints[1]
           self.hostWebViewConstraints = constraints
           self.hostWebViewSuperview = superview
         }
@@ -511,6 +518,28 @@ public class AccountSessionPlugin: Plugin {
         ) { [weak self] _ in
           self?.relayoutHostWebView(notifyResize: true)
           AccountSessionCoordinator.shared.emitAppForegrounded()
+        }
+      }
+
+      if self.keyboardObserver == nil {
+        self.keyboardObserver = NotificationCenter.default.addObserver(
+          forName: UIResponder.keyboardWillChangeFrameNotification,
+          object: nil,
+          queue: .main
+        ) { [weak self] note in
+          guard let self = self, let wv = self.hostWebView,
+                let endFrame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+          let screenH = wv.window?.bounds.height ?? UIScreen.main.bounds.height
+          let overlap = max(0, screenH - endFrame.origin.y)
+          self.keyboardHeight = overlap > 0 ? overlap : 0
+          let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
+          if let bottom = self.hostBottomConstraint {
+            bottom.constant = -self.keyboardHeight
+            UIView.animate(withDuration: duration) { wv.superview?.layoutIfNeeded() }
+          } else {
+            self.relayoutHostWebView(notifyResize: true)
+          }
+          wv.evaluateJavaScript("document.documentElement.dataset.kbHeight='\(Int(self.keyboardHeight))';window.dispatchEvent(new Event('resize'))", completionHandler: nil)
         }
       }
 
