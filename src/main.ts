@@ -2102,6 +2102,14 @@ setInterval(() => {
     })
     .catch(() => undefined);
 }, 10_000);
+let avatarSyncAt = 0;
+setInterval(() => {
+  if (document.visibilityState !== "visible" || !snapshot) return;
+  if (Date.now() - avatarSyncAt < 60_000) return;
+  avatarSyncAt = Date.now();
+  const accs = (snapshot.accounts ?? []).filter((a:any)=>a.providerId==="muse");
+  void (async()=>{ for (const a of accs) { try { snapshot = await invoke<ManagerSnapshot>("reload_account",{providerId:"muse",uuid:a.uuid}); } catch {} } rerenderPreservingScroll(); })();
+}, 10_000);
 let pendingScrollMessageId: string | null = null;
 let dashboardProviderFilter = "all";
 let dashboardStatusFilter: "all" | "alerts" | "available" = "all";
