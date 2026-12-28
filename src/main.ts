@@ -2093,6 +2093,7 @@ setInterval(() => {
   if (Date.now() - (webSideChatSyncAt.get(uuid) ?? 0) < 60_000) return;
   webSideChatSyncAt.set(uuid, Date.now());
   const before = JSON.stringify(snapshot?.cueDirectChats ?? []);
+  void invoke<ManagerSnapshot>("reload_account", { providerId: "muse", uuid }).then((snap)=>{snapshot=snap;rerenderPreservingScroll();}).catch(()=>undefined);
   void invoke<ManagerSnapshot>("sync_muse_web_side_chats", { uuid })
     .then((snap) => {
       if (JSON.stringify(snap.cueDirectChats ?? []) === before) return;
