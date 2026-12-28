@@ -2106,7 +2106,7 @@ window.addEventListener("resize",()=>{document.querySelectorAll<HTMLElement>(".g
 let swipeX=0,swipeY=0,swiping=false;
 document.addEventListener("touchstart",(e:any)=>{const t=e.touches[0];swipeX=t.clientX;swipeY=t.clientY;swiping=t.clientX<60;},{passive:true});
 document.addEventListener("touchmove",(e:any)=>{if(!swiping)return;const t=e.touches[0];const dx=t.clientX-swipeX,dy=Math.abs(t.clientY-swipeY);const el=document.body;if(el&&dx>0&&dy<80){el.style.transform=`translateX(${dx}px)`;el.style.transition="none";}},{passive:true});
-document.addEventListener("touchend",(e:any)=>{if(!swiping)return;swiping=false;const t=e.changedTouches[0];const dx=t.clientX-swipeX;const el=document.body;if(el){el.style.transition="transform .25s ease";if(dx>80){el.style.transform="translateX(100%)";setTimeout(()=>{(document.querySelector("#modal-cancel-btn") as HTMLElement)?.click();(document.querySelector("#mobile-group-back-btn") as HTMLElement)?.click();},200);}else el.style.transform="";}},{passive:true});
+document.addEventListener("touchend",(e:any)=>{if(!swiping)return;swiping=false;const t=e.changedTouches[0];const dx=t.clientX-swipeX;const el=document.body;if(el){el.style.transition="transform .25s ease";if(dx>80){el.style.transform="translateX(100%)";setTimeout(()=>{(document.querySelector(".mobile-chat-back-btn") as HTMLElement)?.click();(document.querySelector("#mobile-group-back-btn") as HTMLElement)?.click();},200);}else el.style.transform="";}},{passive:true});
 let avatarSyncAt = 0;
 setInterval(() => {
   if (document.visibilityState !== "visible" || !snapshot) return;
