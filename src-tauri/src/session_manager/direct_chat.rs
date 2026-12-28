@@ -1118,9 +1118,6 @@ impl SessionManager {
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
           locked.notice = avatar_diag.map(|d| format!("头像诊断:{d}"));
-          if emit_notice {
-            locked.notice = None;
-          }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
           self.emit_snapshot(app, &snap);
