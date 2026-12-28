@@ -1117,7 +1117,7 @@ impl SessionManager {
           self.refresh_account_cookie_expiry(app, key.clone(), emit_notice).await;
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
-          locked.notice = avatar_diag.map(|d| format!("头像诊断:{d}"));
+          let _ = avatar_diag;
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
           self.emit_snapshot(app, &snap);
