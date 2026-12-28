@@ -574,7 +574,7 @@ fn map_muse_subscription_value(node: &Value) -> Option<(Option<String>, Option<u
         .zip(topup_bal)
         .map(|(t, b)| (((t - b) / t) * 100.0).round().clamp(0.0, 100.0) as u8);
       let val = topup_val.or_else(|| used_pct.map(|p| format!("已使用 {p}%")));
-      (Some(label), val, Some("从不过期".to_string()), used_pct)
+      (Some(label), val, topup_bal.map(|b| format!("剩余 {} tokens", if b>=1e8 { format!("{}亿", (b/1e8*10.0).round()/10.0) } else { format!("{}", b as i64) })), used_pct)
     } else {
       (None, None, None, None)
     };
