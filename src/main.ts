@@ -4612,7 +4612,7 @@ function buildSidebarQuotaSummary(
           ? "low"
           : "normal";
 
-  const resetText = formatCompactSidebarReset(d?.planSubtext ?? null);
+  const resetText = formatCompactSidebarReset(d?.planSubtext ?? null) + " " + new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}) + "刷新";
 
   if (tone === "limited") {
     const limitedLabel =
