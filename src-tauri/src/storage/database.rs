@@ -666,9 +666,7 @@ impl AccountStorage {
       message.task = task.as_deref().map(serde_json::from_str).transpose().map_err(|error| error.to_string())?;
       messages.push(message);
     }
-    if messages.len() != limit.min(before) {
-      return Err("历史消息读取不完整".to_string());
-    }
+    // Positions can have gaps after deletions; return what exists.
     messages.reverse();
     Ok(messages)
   }

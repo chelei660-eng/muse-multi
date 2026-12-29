@@ -471,6 +471,7 @@ export interface AccountRecord {
   quotaText: string | null;
   quotaPercent: number | null;
   quotaDetail: QuotaDetail | null;
+  quotaUpdatedAtMs?: number;
   authState: AuthState;
   cookieExpiresAtMs: number | null;
   cookieSessionOnly: boolean;

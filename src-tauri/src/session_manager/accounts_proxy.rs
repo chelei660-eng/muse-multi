@@ -335,6 +335,7 @@ impl SessionManager {
         quota_text: None,
         quota_percent: None,
         quota_detail: None,
+      quota_updated_at_ms: 0,
         auth_state: initial_auth,
         auth_updated_at_ms: if initial_auth == AuthState::Authenticated {
           now_ms()

@@ -2686,6 +2686,7 @@ mod tests {
         quota_text: None,
         quota_percent: None,
         quota_detail: None,
+      quota_updated_at_ms: 0,
         auth_state: AuthState::Authenticated,
         auth_updated_at_ms: 0,
         cookie_expires_at_ms: None,

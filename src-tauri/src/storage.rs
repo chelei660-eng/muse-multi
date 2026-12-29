@@ -1088,6 +1088,8 @@ pub struct AccountRecord {
   #[serde(default)]
   pub quota_detail: Option<QuotaDetail>,
   #[serde(default)]
+  pub quota_updated_at_ms: u64,
+  #[serde(default)]
   pub auth_state: AuthState,
   #[serde(default)]
   pub auth_updated_at_ms: u64,
@@ -2391,6 +2393,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
         quota_text,
         quota_percent,
         quota_detail,
+        quota_updated_at_ms: item_obj.get("quotaUpdatedAtMs").and_then(|v| v.as_u64()).unwrap_or(0),
         auth_state,
         auth_updated_at_ms,
         cookie_expires_at_ms,

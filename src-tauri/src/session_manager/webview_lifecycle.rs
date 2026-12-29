@@ -5809,10 +5809,9 @@ impl SessionManager {
     }
 
     if let Some(detail) = quota_detail_opt {
-      if target.quota_detail.as_ref() != Some(&detail) {
-        target.quota_detail = Some(detail);
-        changed = true;
-      }
+      target.quota_detail = Some(detail);
+      target.quota_updated_at_ms = now_ms();
+      changed = true;
     }
 
     if let Some(qt) = quota_text_opt {

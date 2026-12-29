@@ -2563,6 +2563,7 @@ mod tests {
       quota_text: Some("80%".to_string()),
       quota_percent: Some(20),
       quota_detail: None,
+      quota_updated_at_ms: 0,
       auth_state: AuthState::Authenticated,
       auth_updated_at_ms: 0,
       cookie_expires_at_ms: Some(123456),

@@ -2105,13 +2105,12 @@ setInterval(() => {
 window.addEventListener("resize",()=>{document.querySelectorAll<HTMLElement>(".group-messages[data-chat-scroll-key]").forEach(el=>{const k=el.dataset.chatScrollKey;if(k&&(chatScrollStates[k]?.atBottom??true)&&el.dataset.userScrolled!=="1")setChatScrollTopProgrammatically(el,el.scrollHeight,true);});});
 setInterval(()=>{const back=document.querySelector(".mobile-chat-back-btn") as HTMLElement;let btn=document.getElementById("float-back-btn");if(back&&!btn){btn=document.createElement("button");btn.id="float-back-btn";btn.textContent="←";btn.style.cssText="position:fixed;right:16px;bottom:110px;width:40px;height:40px;border-radius:50%;background:#286eff;color:#fff;border:none;font-size:20px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2)";btn.onclick=()=>{(document.activeElement as HTMLElement)?.blur();back.click();};document.body.appendChild(btn);}if(!back&&btn)btn.remove();},500);
 let avatarSyncAt = 0;
-const quotaRefreshAt = new Map<string,string>(JSON.parse(localStorage.getItem("quotaRefreshAt")||"[]"));
 setInterval(() => {
   if (document.visibilityState !== "visible" || !snapshot) return;
   if (Date.now() - avatarSyncAt < 60_000) return;
   avatarSyncAt = Date.now();
   const accs = (snapshot.accounts ?? []).filter((a:any)=>a.providerId==="muse");
-  void (async()=>{ for (const a of accs) { try { snapshot = await invoke<ManagerSnapshot>("reload_account",{providerId:"muse",uuid:a.uuid}); quotaRefreshAt.set(a.uuid,new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}));localStorage.setItem("quotaRefreshAt",JSON.stringify([...quotaRefreshAt])); } catch {} } rerenderPreservingScroll(); })();
+  void (async()=>{ for (const a of accs) { try { snapshot = await invoke<ManagerSnapshot>("reload_account",{providerId:"muse",uuid:a.uuid}); } catch {} } rerenderPreservingScroll(); })();
 }, 10_000);
 let pendingScrollMessageId: string | null = null;
 let dashboardProviderFilter = "all";
@@ -4613,7 +4612,9 @@ function buildSidebarQuotaSummary(
           ? "low"
           : "normal";
 
-  const resetText = formatCompactSidebarReset(d?.planSubtext ?? null) + (quotaRefreshAt.get(acc.uuid) ? " " + quotaRefreshAt.get(acc.uuid) + "刷新" : "");
+  const qts = acc.quotaUpdatedAtMs ? new Date(acc.quotaUpdatedAtMs) : null;
+  const qlabel = qts ? " " + (qts.toDateString()===new Date().toDateString() ? "" : (qts.getMonth()+1)+"月"+qts.getDate()+"日 ") + qts.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}) + "刷新" : "";
+  const resetText = formatCompactSidebarReset(d?.planSubtext ?? null) + qlabel;
 
   if (tone === "limited") {
     const limitedLabel =
